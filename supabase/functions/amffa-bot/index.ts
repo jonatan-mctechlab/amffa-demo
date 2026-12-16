@@ -52,7 +52,7 @@ async function cargarRetencion() {
   setRetencion(filas.filter((f) => f.activo).map(({ id, target, instancia, descuento_pct, meses }) => ({ id, target, instancia: Number(instancia), descuento_pct: Number(descuento_pct), meses: Number(meses) })));
 }
 
-type Sesion = { contact_ref: string; estado: Estado; ultimo_id: string | null; ultima_respuesta: Salida | null };
+type Sesion = { contact_ref: string; estado: Estado; ultimo_id: string | null; ultima_respuesta: Salida | null; bm_channel?: string | null; ultimo_mensaje?: string | null };
 
 async function cargar(ref: string): Promise<Sesion> {
   const rows = await db(`amf_sesiones?contact_ref=eq.${ref}&select=*`);
@@ -78,12 +78,15 @@ export async function atender(body: any, deps = { leer, descargar, now: () => ne
   const sesion = await cargar(ref);
   if (body.message_id && sesion.ultimo_id === body.message_id && sesion.ultima_respuesta) return sesion.ultima_respuesta;
 
+  // Canal y hora del último mensaje: los usa el panel para mandar avisos dentro de la ventana de 24 h.
+  const canal = typeof body.channel_id === 'string' && /^[\w.-]{3,200}$/.test(body.channel_id) ? body.channel_id : sesion.bm_channel || null;
+  const traza = { bm_channel: canal, ultimo_mensaje: deps.now().toISOString() };
   const texto = String(body.text || '').slice(0, 2000);
   const hoy = hoyAR(deps.now());
   const [padron] = await Promise.all([cargarPadron(), cargarPracticas(), cargarConocimiento(), cargarRetencion()]);
   const id = identidad(texto, sesion.estado, padron);
   if (id.salida) {
-    await guardar({ contact_ref: ref, estado: id.estado, ultimo_id: body.message_id || null, ultima_respuesta: id.salida });
+    await guardar({ contact_ref: ref, estado: id.estado, ultimo_id: body.message_id || null, ultima_respuesta: id.salida, ...traza });
     return id.salida;
   }
   sesion.estado = id.estado;
@@ -113,7 +116,7 @@ export async function atender(body: any, deps = { leer, descargar, now: () => ne
     await db('amf_casos', { method: 'POST', headers: { Prefer: 'return=minimal' },
       body: JSON.stringify({ contact_ref: ref, socio: socioDe(r.estado, padron).nro_socio, tipo: r.caso.tipo, resumen: r.caso.resumen, datos: r.caso.datos }) });
   }
-  await guardar({ contact_ref: ref, estado: r.estado, ultimo_id: body.message_id || null, ultima_respuesta: { ...r, caso: undefined } });
+  await guardar({ contact_ref: ref, estado: r.estado, ultimo_id: body.message_id || null, ultima_respuesta: { ...r, caso: undefined }, ...traza });
   return r;
 }
 

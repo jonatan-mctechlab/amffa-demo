@@ -1,5 +1,7 @@
 // amffa-admin · API del panel de la demo (Socios, Prácticas, Base de conocimiento).
-// Sólo responde con la clave del panel (secret AMF_ADMIN_CLAVE) y sólo toca las tres tablas editables.
+// Sólo responde con la clave del panel (secret AMF_ADMIN_CLAVE) y sólo toca las tablas de la demo.
+import { socioDesdeFila, type FilaPadron } from '../amffa-bot/data.ts';
+import { deuda, textoAvisoDeuda } from '../amffa-bot/rules.ts';
 const ORIGENES = ['https://jonatan-mctechlab.github.io'];
 
 type Campo = { tipo: 'texto' | 'entero' | 'bool' | 'fecha'; requerido?: boolean; opciones?: string[]; max?: number };
@@ -11,7 +13,7 @@ const TABLAS: Record<string, { tabla: string; campos: Record<string, Campo>; ord
       dni: { tipo: 'texto', requerido: true, max: 12 }, nro_socio: { tipo: 'texto', requerido: true, max: 20 },
       plan: { tipo: 'texto', requerido: true, opciones: ['balance', 'premium_plata', 'premium_oro'] }, zona: { tipo: 'texto', requerido: true, max: 40 },
       alta: { tipo: 'fecha', requerido: true }, cuotas_adeudadas: { tipo: 'entero' },
-      target: { tipo: 'texto', requerido: true, opciones: ['estandar', 'rentable', 'muy_rentable'] }, activo: { tipo: 'bool' },
+      target: { tipo: 'texto', requerido: true, opciones: ['estandar', 'rentable', 'muy_rentable'] }, telefono: { tipo: 'texto', max: 20 }, activo: { tipo: 'bool' },
     },
   },
   practicas: {
@@ -83,11 +85,64 @@ export function limpiar(def: Record<string, Campo>, fila: Record<string, unknown
       const s = String(v).trim();
       if (c.max && s.length > c.max) return `${k} es demasiado largo`;
       if (c.opciones && !c.opciones.includes(s)) return `${k} debe ser: ${c.opciones.join(' o ')}`;
-      out[k] = k === 'dni' ? s.replace(/\D/g, '') : s;
+      out[k] = k === 'dni' || k === 'telefono' ? s.replace(/\D/g, '') : s;
     }
   }
   if (typeof out.id === 'string' && !/^[a-z0-9_-]+$/i.test(out.id)) return 'id: sólo letras, números, guion y guion bajo';
   return out;
+}
+
+async function sha(v: string) {
+  const b = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(v));
+  return Array.from(new Uint8Array(b), (x) => x.toString(16).padStart(2, '0')).join('');
+}
+const VENTANA_MS = (23 * 60 + 45) * 60e3; // margen antes de las 24 h de WhatsApp
+
+// Aviso de deuda desde el panel: mensaje normal por la API de Botmaker, sólo a testers y dentro de la ventana de 24 h.
+// En producción, fuera de la ventana, iría una plantilla aprobada por Meta.
+async function avisoDeuda(id: string): Promise<{ status: number; body: Record<string, unknown> }> {
+  if (!/^[a-z0-9_-]+$/i.test(id)) return { status: 400, body: { error: 'id inválido' } };
+  const [fila] = await db(`amf_socios?id=eq.${id}&select=id,nombre,dni,nro_socio,plan,zona,alta,cuotas_adeudadas,target,telefono`) || [];
+  const socio = fila && socioDesdeFila(fila as FilaPadron);
+  if (!socio) return { status: 400, body: { error: 'Socio no encontrado' } };
+  const d = deuda(socio);
+  if (!d.cuotas) return { status: 400, body: { error: `${socio.nombre} está al día` } };
+  const tel = String(fila.telefono || '').replace(/\D/g, '');
+  if (tel.length < 10) return { status: 400, body: { error: 'Cargale un teléfono al socio y guardá' } };
+  const testers = (Deno.env.get('AMF_TESTERS') || '').split(',').map((x) => x.replace(/\D/g, '').slice(-10)).filter(Boolean);
+  if (!testers.includes(tel.slice(-10))) return { status: 400, body: { error: 'Por seguridad de la demo, sólo se envía a números de testers' } };
+  const candidatos = [...new Set([tel, '549' + tel.slice(-10), '54' + tel.slice(-10)])];
+  const refs = await Promise.all(candidatos.map((c) => sha('amf-contact-v1:' + c)));
+  const sesiones: { contact_ref: string; estado: Record<string, unknown>; bm_channel: string | null; ultimo_mensaje: string | null }[] =
+    await db(`amf_sesiones?contact_ref=in.(${refs.join(',')})&select=contact_ref,estado,bm_channel,ultimo_mensaje`) || [];
+  const s = sesiones.filter((x) => x.bm_channel).sort((a, b) => String(b.ultimo_mensaje).localeCompare(String(a.ultimo_mensaje)))[0];
+  if (!s) return { status: 400, body: { error: 'Ese número todavía no le escribió al bot. Mandale un "Hola" desde ese WhatsApp y reintentá' } };
+  if (!s.ultimo_mensaje || Date.now() - Date.parse(s.ultimo_mensaje) > VENTANA_MS) {
+    return { status: 400, body: { error: 'Pasaron más de 24 h desde el último mensaje de ese número: en producción iría una plantilla aprobada. Mandale un "Hola" y reintentá' } };
+  }
+  const contacto = candidatos[refs.indexOf(s.contact_ref)];
+  const token = Deno.env.get('AMF_BOTMAKER_TOKEN') || '';
+  if (!token) return { status: 500, body: { error: 'Falta el token de Botmaker' } };
+  const texto = textoAvisoDeuda(socio, d);
+  const r = await fetch('https://api.botmaker.com/v2.0/chats-actions/send-messages', {
+    method: 'POST', redirect: 'error', signal: AbortSignal.timeout(10000),
+    headers: { 'access-token': token, 'Content-Type': 'application/json', Accept: 'application/json' },
+    body: JSON.stringify({ chat: { channelId: s.bm_channel, contactId: contacto }, messages: [{ text: texto }] }),
+  });
+  const detalle = (await r.text()).slice(0, 300);
+  if (r.status !== 200 && r.status !== 202) {
+    console.log('AMF ADMIN AVISO', r.status, detalle);
+    return { status: 502, body: { error: `Botmaker no aceptó el envío (${r.status})` } };
+  }
+  // La conversación queda como del socio avisado, esperando que elija cómo pagar.
+  const estado = { socio_id: socio.id, dni: socio.dni, flujo: 'deuda_opcion', bienvenida: true };
+  await db(`amf_sesiones?contact_ref=eq.${s.contact_ref}`, { method: 'PATCH', headers: { Prefer: 'return=minimal' }, body: JSON.stringify({ estado, updated_at: new Date().toISOString() }) });
+  await db('amf_casos', { method: 'POST', headers: { Prefer: 'return=minimal' }, body: JSON.stringify({
+    contact_ref: s.contact_ref, socio: socio.nro_socio, tipo: 'aviso',
+    resumen: `AVISO DE DEUDA ENVIADO · ${socio.nombre} · Socio ${socio.nro_socio} · ${d.cuotas} cuotas · ${'$' + d.capital.toLocaleString('es-AR')}`,
+    datos: { socio: socio.nro_socio, cuotas: d.cuotas, capital: d.capital },
+  }) });
+  return { status: 200, body: { ok: true, mensaje: `Aviso enviado a ${socio.nombre}` } };
 }
 
 Deno.serve(async (req) => {
@@ -99,6 +154,10 @@ Deno.serve(async (req) => {
   if (!igual(req.headers.get('X-AMF-Admin') || '', clave)) return json(401, { error: 'Clave incorrecta' });
   let b: any;
   try { b = await req.json(); } catch { return json(400, { error: 'JSON inválido' }); }
+  if (b?.accion === 'aviso_deuda') {
+    try { const r = await avisoDeuda(String(b.id || '')); return json(r.status, r.body); }
+    catch (e) { console.log('AMF ADMIN AVISO', String(e)); return json(500, { error: 'No se pudo enviar el aviso' }); }
+  }
   const t = TABLAS[b?.tabla];
   if (!t) return json(400, { error: 'Tabla desconocida' });
   try {

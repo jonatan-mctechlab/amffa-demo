@@ -81,6 +81,7 @@ main{padding:30px 0 60px}
 .btn:hover{border-color:var(--mut)}
 .btn.pri{background:linear-gradient(135deg,var(--acc),var(--acc2));color:#04130d;border:0}
 .btn.del{color:var(--err);background:transparent;border-color:rgba(248,113,113,.3)}
+.btn.hsm{color:var(--warn);background:rgba(251,191,36,.08);border-color:rgba(251,191,36,.45)}
 .btn:disabled{opacity:.5;cursor:wait}
 #msg{min-height:24px;font-weight:500;font-size:14px;margin-bottom:8px}
 #msg.e{color:var(--err)}#msg.o{color:var(--acc)}
@@ -165,14 +166,14 @@ const API = 'https://bfflzbhrtaqenofharyt.supabase.co/functions/v1/amffa-admin';
 const PLANES = [['balance', 'Balance'], ['premium_plata', 'Premium Plata'], ['premium_oro', 'Premium Oro']];
 const TARGETS = [['estandar', 'Estándar'], ['rentable', 'Rentable'], ['muy_rentable', 'Muy rentable']];
 const tLabel = (v) => (TARGETS.find(([k]) => k === v) || [, v || ''])[1];
-const TIPOS = { autorizacion: ['Autorización', 'g'], retencion: ['Retención aceptada', 'g'], baja: ['Baja derivada', 'y'], pago: ['Pago registrado', 'g'], deuda_excepcion: ['Deuda · excepción', 'y'], derivacion: ['Derivación', ''] };
+const TIPOS = { aviso: ['Aviso de deuda enviado', 'c'], autorizacion: ['Autorización', 'g'], retencion: ['Retención aceptada', 'g'], baja: ['Baja derivada', 'y'], pago: ['Pago registrado', 'g'], deuda_excepcion: ['Deuda · excepción', 'y'], derivacion: ['Derivación', ''] };
 const T = {
   socios: {
     info: 'Simula el export del sistema de gestión. El socio ingresa con su DNI; si el DNI cambia acá, su sesión se cierra en el próximo mensaje.',
     titulo: (f) => f.nombre || 'Nuevo socio', sub: (f) => [f.dni && 'DNI ' + f.dni, f.nro_socio && 'Socio ' + f.nro_socio].filter(Boolean).join(' · '),
     pill: (f) => (+f.cuotas_adeudadas ? [`${f.cuotas_adeudadas} cuotas adeudadas`, 'y'] : ['Al día', 'g']), act: 'activo',
     pill2: (f) => ['Target: ' + tLabel(f.target || 'estandar'), f.target === 'muy_rentable' ? 'v' : f.target === 'rentable' ? 'c' : ''],
-    campos: [['nombre', 'Nombre', 't'], ['dni', 'DNI', 't'], ['nro_socio', 'Nº de socio', 't'], ['plan', 'Plan', 's', PLANES], ['target', 'Target del socio', 's', TARGETS], ['zona', 'Zona', 't'],
+    campos: [['nombre', 'Nombre', 't'], ['dni', 'DNI', 't'], ['nro_socio', 'Nº de socio', 't'], ['plan', 'Plan', 's', PLANES], ['target', 'Target del socio', 's', TARGETS], ['telefono', 'Teléfono (WhatsApp)', 't'], ['zona', 'Zona', 't'],
       ['alta', 'Fecha de alta', 'd'], ['cuotas_adeudadas', 'Cuotas adeudadas', 'n'], ['id', 'Id interno', 't']],
   },
   practicas: {
@@ -243,7 +244,7 @@ function tarjeta(f, i) {
     <div class="ch"><h3>${esc(t.titulo(f))}<small>${esc(t.sub(f))}</small></h3>
       ${t.pill2 ? `<span class="pill ${t.pill2(f)[1]}">${esc(t.pill2(f)[0])}</span>` : ''}<span class="pill ${pc}">${esc(pt)}</span>
       <label class="sw"><input type="checkbox" data-k="${t.act}" ${on ? 'checked' : ''}><span>${on ? 'Activo' : 'Inactivo'}</span></label>
-      <div class="acts"><button class="btn pri" data-a="g" type="button">Guardar</button><button class="btn del" data-a="x" type="button">Borrar</button></div></div>
+      <div class="acts">${tab === 'socios' && +f.cuotas_adeudadas > 0 && f.id ? '<button class="btn hsm" data-a="h" type="button">📣 Enviar aviso de deuda</button>' : ''}<button class="btn pri" data-a="g" type="button">Guardar</button><button class="btn del" data-a="x" type="button">Borrar</button></div></div>
     <div class="grid">${t.campos.map((c) => campo(c, f[c[0]], tab + i)).join('')}</div>${tab === 'socios' ? cobertura(f) : ''}</article>`;
 }
 function gestion(f) {
@@ -311,6 +312,15 @@ $('lista').addEventListener('change', (ev) => {
 $('lista').addEventListener('click', async (ev) => {
   const b = ev.target.closest('button'); if (!b) return;
   const card = b.closest('.card'); const f = leer(card); const i = +card.dataset.i;
+  if (b.dataset.a === 'h') {
+    if (card.classList.contains('sucio')) { msg('Guardá los cambios del socio antes de enviar el aviso.', 'e'); return; }
+    if (b.dataset.c !== '1') { b.dataset.c = '1'; b.textContent = '¿Enviar por WhatsApp?'; setTimeout(() => { b.dataset.c = ''; b.textContent = '📣 Enviar aviso de deuda'; }, 3500); return; }
+    b.disabled = true; msg('Enviando aviso por WhatsApp…');
+    try { const r = await api({ accion: 'aviso_deuda', id: f.id }); msg((r.mensaje || 'Aviso enviado') + '. Quedó registrado en Gestiones.', 'o'); contar(); }
+    catch (e) { msg(e.message, 'e'); }
+    b.disabled = false; b.dataset.c = ''; b.textContent = '📣 Enviar aviso de deuda';
+    return;
+  }
   if (b.dataset.a === 'g') {
     b.disabled = true; msg('Guardando…');
     try {

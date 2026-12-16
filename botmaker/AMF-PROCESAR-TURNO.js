@@ -39,7 +39,7 @@ async function main() {
       uri: CONFIG.url, method: 'POST', bmSecret: true, json: true, timeout: 25000,
       simple: false, resolveWithFullResponse: true,
       headers: { 'Content-Type': 'application/json' },
-      body: { contact_id: contact, message_id: id, text, attachments },
+      body: { contact_id: contact, channel_id: String(native.CHAT_CHANNEL_ID || ''), message_id: id, text, attachments },
     });
   } catch (e) {
     bmconsole.log('AMF: sin respuesta del servidor');
