@@ -1,0 +1,177 @@
+// Lógica de cada turno. Pura: recibe estado + lectura de la IA y devuelve respuesta, estado y caso.
+import { PLANES, SOCIOS, type Socio } from './data.ts';
+import type { Lectura } from './ai.ts';
+import {
+  cobertura, decidirOrden, deuda, fechaAR, findPractica, findZona, pesos, resumenRetencion,
+  textoAvisoDeuda, textoCobertura, textoCuentaCorriente, textoDatosPago, validarComprobante,
+} from './rules.ts';
+
+export type Flujo = null | 'cobertura' | 'baja_motivo' | 'deuda_opcion' | 'deuda_comprobante' | 'orden';
+export type Estado = {
+  socio_id: string; flujo: Flujo; bienvenida: boolean;
+  practica?: string; zona?: string; deuda_monto?: number; intentos_comprobante?: number;
+};
+export type Caso = { tipo: 'baja' | 'autorizacion' | 'pago' | 'deuda_excepcion' | 'derivacion'; resumen: string; datos: Record<string, unknown> };
+export type Salida = { salida: 'RESPONDER' | 'DERIVAR'; respuesta: string; nota?: string; prioridad?: 'normal' | 'alta'; estado: Estado; caso?: Caso };
+
+export const socioDe = (e: Estado): Socio => SOCIOS.find((s) => s.id === e.socio_id) || SOCIOS[0];
+export const estadoInicial = (): Estado => ({ socio_id: SOCIOS[0].id, flujo: null, bienvenida: false });
+const nombre = (s: Socio) => s.nombre.split(' ')[0];
+
+export const AYUDA = `🧪 *Comandos de demo*
+#socio 1 · María (Plan Integral, Caballito, al día)
+#socio 2 · Jorge (Plan Base, Quilmes, 2 cuotas atrasadas)
+#socio 3 · Laura (Plan Superior, Belgrano, 7 años de antigüedad)
+#aviso · simula el aviso de deuda que envía la entidad
+#reiniciar · empieza de cero`;
+
+function bienvenida(s: Socio) {
+  return `¡Hola ${nombre(s)}! 👋 Soy el asistente virtual de *Atención al Socio*.
+Te puedo ayudar con:
+• Coberturas y prestadores de tu plan
+• Autorizaciones (mandame la foto de la orden 📸)
+• Tu cuenta corriente y pagos
+También podés mandarme un *audio* 🎙️. ¿En qué te ayudo?`;
+}
+
+// Comandos de demo: se resuelven sin IA.
+export function comando(texto: string, e: Estado): Salida | undefined {
+  const t = texto.trim().toLowerCase();
+  if (!t.startsWith('#')) return undefined;
+  if (t === '#ayuda') return { salida: 'RESPONDER', respuesta: AYUDA, estado: e };
+  if (t === '#reiniciar') { const n = { ...estadoInicial(), socio_id: e.socio_id }; return { salida: 'RESPONDER', respuesta: bienvenida(socioDe(n)), estado: { ...n, bienvenida: true } }; }
+  const m = t.match(/^#socio\s*([123])$/);
+  if (m) {
+    const s = SOCIOS[Number(m[1]) - 1];
+    return { salida: 'RESPONDER', respuesta: `🧪 Ahora hablás como *${s.nombre}* · Socio ${s.nro_socio} · ${PLANES[s.plan].nombre} · ${s.zona}.\n\n${bienvenida(s)}`,
+      estado: { socio_id: s.id, flujo: null, bienvenida: true } };
+  }
+  if (t === '#aviso') {
+    const s = socioDe(e);
+    const d = deuda(s);
+    if (!d.cuotas) return { salida: 'RESPONDER', respuesta: `🧪 ${s.nombre} está al día. Probá con *#socio 2* y después *#aviso*.`, estado: e };
+    return { salida: 'RESPONDER', respuesta: textoAvisoDeuda(s, d), estado: { ...e, flujo: 'deuda_opcion', bienvenida: true } };
+  }
+  return { salida: 'RESPONDER', respuesta: AYUDA, estado: e };
+}
+
+const derivar = (respuesta: string, nota: string, estado: Estado, caso: Caso, prioridad: 'normal' | 'alta' = 'normal'): Salida =>
+  ({ salida: 'DERIVAR', respuesta, nota, prioridad, estado: { ...estado, flujo: null }, caso });
+
+export function turno(e0: Estado, l: Lectura, hoy: string): Salida {
+  const s = socioDe(e0);
+  const e: Estado = { ...e0 };
+  const pre: string[] = [];
+  if (l.transcripcion?.trim()) pre.push(`🎙️ _Te escuché:_ «${l.transcripcion.trim().slice(0, 300)}»`);
+  const out = (respuesta: string, estado: Estado = e, caso?: Caso): Salida =>
+    ({ salida: 'RESPONDER', respuesta: [...pre, respuesta].join('\n\n'), estado: { ...estado, bienvenida: true }, ...(caso ? { caso } : {}) });
+  const der = (respuesta: string, nota: string, caso: Caso, prioridad: 'normal' | 'alta' = 'normal') =>
+    derivar([...pre, respuesta].join('\n\n'), nota, { ...e, bienvenida: true }, caso, prioridad);
+
+  // 1) Imágenes: orden médica o comprobante.
+  if (l.imagen_tipo === 'orden' || (l.orden && (l.intencion === 'autorizacion' || e.flujo === 'orden'))) return ordenMedica(s, e, l, hoy, out, der);
+  if (l.imagen_tipo === 'comprobante' || (l.comprobante?.monto && e.flujo === 'deuda_comprobante')) return comprobante(s, e, l, hoy, out, der);
+  if (l.imagen_tipo === 'otra') return out('Recibí la imagen, pero no parece una orden médica ni un comprobante. ¿Me contás qué necesitás?');
+
+  // 2) Respuestas a lo que el bot estaba esperando.
+  if (e.flujo === 'baja_motivo' && (l.motivo_baja || l.intencion === 'respuesta' || l.intencion === 'baja' || l.intencion === 'otra')) {
+    return baja(s, e, l.motivo_baja || l.transcripcion || '', l.motivo_categoria || 'otro', hoy, der);
+  }
+  if (e.flujo === 'deuda_opcion' && (l.opcion_pago === 'pago_hoy' || l.opcion_pago === 'plan_pago')) return opcionPago(s, e, l.opcion_pago, out);
+  if (e.flujo === 'cobertura' && (l.practica || l.zona) && !['baja', 'deuda', 'cuenta_corriente', 'humano'].includes(l.intencion)) {
+    return consultaCobertura(s, e, l, out);
+  }
+
+  // 3) Intenciones nuevas.
+  switch (l.intencion) {
+    case 'cobertura': case 'prestadores': return consultaCobertura(s, e, l, out);
+    case 'autorizacion': return out('Dale 📋 Mandame una *foto de la orden médica* (que se vea completa: tus datos, la práctica, la fecha y la firma del médico) y la gestiono ahora.', { ...e, flujo: 'orden' });
+    case 'baja':
+      if (l.motivo_baja) return baja(s, e, l.motivo_baja, l.motivo_categoria || 'otro', hoy, der);
+      return out(`Lamento que estés pensando en irte, ${nombre(s)} 😔 Antes de pasarte con el equipo, ¿me contás por qué querés darte de baja? Así lo dejamos registrado y te pueden dar una mejor respuesta.`, { ...e, flujo: 'baja_motivo' });
+    case 'deuda': {
+      const d = deuda(s);
+      if (!d.cuotas) return out(`Estás al día ✅ No tenés cuotas pendientes, ${nombre(s)}.`);
+      if (d.excepcion) return excepcionDeuda(s, e, d.excepcion, der);
+      return out(textoAvisoDeuda(s, d), { ...e, flujo: 'deuda_opcion' });
+    }
+    case 'comprobante': return out('Mandame la *foto del comprobante* 🧾 y lo registro para Tesorería.', { ...e, flujo: 'deuda_comprobante' });
+    case 'cuenta_corriente': return out(textoCuentaCorriente(s));
+    case 'humano':
+      return der('Te paso con una persona del equipo 🙌 En breve te responden por acá.',
+        `DERIVACIÓN · ${s.nombre} · Socio ${s.nro_socio} · ${PLANES[s.plan].nombre}\nPidió hablar con una persona.`,
+        { tipo: 'derivacion', resumen: 'Pidió una persona', datos: { socio: s.nro_socio } });
+  }
+  if (e.flujo === 'deuda_opcion') return out('¿Preferís *pagar hoy* (te bonificamos el recargo) o un *plan de cuotas* sin interés?');
+  if (!e0.bienvenida || l.intencion === 'saludo') return out(bienvenida(s));
+  return out((l.respuesta_libre?.trim() || 'Te puedo ayudar con coberturas, prestadores, autorizaciones, tu cuenta corriente o pagos.') + '\n\n¿En qué más te ayudo?');
+}
+
+type Out = (r: string, e?: Estado, c?: Caso) => Salida;
+type Der = (r: string, nota: string, c: Caso, p?: 'normal' | 'alta') => Salida;
+
+function consultaCobertura(s: Socio, e: Estado, l: Lectura, out: Out): Salida {
+  const practica = findPractica(l.practica) || findPractica(e.practica);
+  const zona = findZona(l.zona) || e.zona;
+  if (!practica) return out('¿Qué práctica o estudio necesitás? (por ejemplo: resonancia, ecografía, kinesiología, consulta con especialista)', { ...e, flujo: 'cobertura', zona });
+  const r = cobertura(s, practica);
+  return out(textoCobertura(s, r, zona), { ...e, flujo: r.autorizacion ? 'orden' : null, practica: practica.id, zona });
+}
+
+function baja(s: Socio, e: Estado, motivo: string, categoria: string, hoy: string, der: Der): Salida {
+  const nota = resumenRetencion(s, motivo, categoria, hoy);
+  return der(`Gracias por contarme, ${nombre(s)} 🙏 Dejé registrado el motivo. Te paso con una persona del equipo que va a revisar tu caso y comunicarse con vos.`,
+    nota, { tipo: 'baja', resumen: nota, datos: { socio: s.nro_socio, motivo, categoria } }, 'alta');
+}
+
+function excepcionDeuda(s: Socio, e: Estado, motivo: string, der: Der): Salida {
+  const d = deuda(s);
+  const nota = `DEUDA · EXCEPCIÓN · ${s.nombre} · Socio ${s.nro_socio}\n${d.cuotas} cuotas · ${pesos(d.capital)} · Motivo: ${motivo}`;
+  return der('Tu caso necesita una propuesta especial. Te paso con Tesorería para encontrar la mejor opción 🙌', nota,
+    { tipo: 'deuda_excepcion', resumen: nota, datos: { socio: s.nro_socio, cuotas: d.cuotas } });
+}
+
+function opcionPago(s: Socio, e: Estado, opcion: 'pago_hoy' | 'plan_pago', out: Out): Salida {
+  const d = deuda(s);
+  if (opcion === 'pago_hoy') return out(textoDatosPago(d.pago_hoy, 'Te bonificamos el recargo 🎉'), { ...e, flujo: 'deuda_comprobante', deuda_monto: d.pago_hoy, intentos_comprobante: 0 });
+  return out(textoDatosPago(d.valor_cuota_plan, `Armamos un *plan de ${d.plan_cuotas} cuotas* sin interés de ${pesos(d.valor_cuota_plan)}. Hoy abonás la primera.`),
+    { ...e, flujo: 'deuda_comprobante', deuda_monto: d.valor_cuota_plan, intentos_comprobante: 0 });
+}
+
+function comprobante(s: Socio, e: Estado, l: Lectura, hoy: string, out: Out, der: Der): Salida {
+  const c = l.comprobante || {};
+  const esperado = e.deuda_monto;
+  const leido = `🧾 _Leí tu comprobante:_ ${c.monto ? pesos(c.monto) : 'monto sin leer'}${c.fecha ? ' · ' + fechaAR(c.fecha) : ''}${c.destino ? ' · destino ' + c.destino : ''}`;
+  if (!esperado) {
+    return out(`${leido}\n\nLo registré para que Tesorería lo controle ✅ Te avisamos cuando se acredite.`, { ...e, flujo: null },
+      { tipo: 'pago', resumen: `Comprobante sin deuda asociada · ${s.nombre}`, datos: { socio: s.nro_socio, ...c } });
+  }
+  const v = validarComprobante(c, esperado, hoy);
+  if (v.ok) {
+    return out(`${leido}\n\n¡Gracias, ${nombre(s)}! ✅ Coincide con lo acordado. Quedó registrado y Tesorería lo confirma en el día.`, { ...e, flujo: null, deuda_monto: undefined },
+      { tipo: 'pago', resumen: `Pago ${pesos(esperado)} · ${s.nombre} · Socio ${s.nro_socio} · pendiente de control`, datos: { socio: s.nro_socio, esperado, ...c } });
+  }
+  const intentos = (e.intentos_comprobante || 0) + 1;
+  if (intentos >= 2) {
+    const nota = `PAGO A REVISAR · ${s.nombre} · Socio ${s.nro_socio}\nEsperado ${pesos(esperado)} · Leído: ${JSON.stringify(c)}\nObservaciones: ${v.motivos.join('; ')}`;
+    return der(`${leido}\n\nHay algo que no me cierra (${v.motivos.join(', ')}). Te paso con Tesorería para revisarlo 🙌`, nota,
+      { tipo: 'pago', resumen: nota, datos: { socio: s.nro_socio, esperado, ...c } });
+  }
+  return out(`${leido}\n\nMmm, ${v.motivos.join(' y ')}. ¿Lo revisás y me mandás el comprobante correcto?`, { ...e, intentos_comprobante: intentos });
+}
+
+function ordenMedica(s: Socio, e: Estado, l: Lectura, hoy: string, out: Out, der: Der): Salida {
+  const o = l.orden || {};
+  const d = decidirOrden(s, o, hoy);
+  const leido = o.practica ? `📄 _Leí tu orden:_ ${o.practica}${o.medico ? ' · ' + o.medico : ''}${o.fecha_emision ? ' · emitida ' + fechaAR(o.fecha_emision) : ''}` : '📄 Recibí la orden.';
+  if (d.tipo === 'faltan') return out(`${leido}\n\nPara avanzar me falta ${d.faltan.join(', ')}. ¿Me la mandás?`, { ...e, flujo: 'orden' });
+  if (d.tipo === 'rechazo') return out(`${leido}\n\nNo la puedo autorizar: ${d.motivo}. Si querés, te paso con Autorizaciones para revisarlo.`, { ...e, flujo: null });
+  if (d.tipo === 'autorizada') {
+    const r = cobertura(s, d.practica);
+    return out(`${leido}\n\n✅ *¡Autorizada!* Nº *${d.numero}* · válida hasta ${fechaAR(d.vence)}.\nCobertura ${r.porcentaje}%${r.a_cargo_socio ? ` · a tu cargo ${pesos(r.a_cargo_socio)}` : ''}.\n\n${textoCobertura(s, r).split('\n\n').slice(1).join('\n\n') || ''}`.trim(),
+      { ...e, flujo: null }, { tipo: 'autorizacion', resumen: `Autorizada ${d.numero} · ${d.practica.nombre} · ${s.nombre}`, datos: { socio: s.nro_socio, numero: d.numero, ...o } });
+  }
+  const nota = `AUTORIZACIÓN · ${s.nombre} · Socio ${s.nro_socio} · ${PLANES[s.plan].nombre}\nPráctica: ${d.practica?.nombre || o.practica} · Médico: ${o.medico || '-'} ${o.matricula ? '(MP ' + o.matricula + ')' : ''} · Emitida: ${o.fecha_emision || '-'}\nDiagnóstico: ${o.diagnostico || '-'}\nMotivo de derivación: ${d.motivo}`;
+  return der(`${leido}\n\nEsta autorización la revisa el equipo de *Autorizaciones* (${d.motivo.toLowerCase()}). Ya les pasé el caso armado, así que no vas a tener que repetir nada 🙌`,
+    nota, { tipo: 'autorizacion', resumen: nota, datos: { socio: s.nro_socio, ...o } });
+}

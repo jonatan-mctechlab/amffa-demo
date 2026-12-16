@@ -1,0 +1,97 @@
+const assert = (v: unknown, m = 'assert') => { if (!v) throw new Error(m); };
+const assertEquals = (a: unknown, b: unknown) => { if (JSON.stringify(a) !== JSON.stringify(b)) throw new Error(`esperado ${JSON.stringify(b)}, obtenido ${JSON.stringify(a)}`); };
+const assertMatch = (s: string, r: RegExp) => { if (!r.test(s)) throw new Error(`no coincide ${r}: ${s}`); };
+import { comando, estadoInicial, turno, type Estado } from '../supabase/functions/amffa-bot/brain.ts';
+import { cobertura, decidirOrden, deuda, findPractica, prestadores, validarComprobante } from '../supabase/functions/amffa-bot/rules.ts';
+import { SOCIOS } from '../supabase/functions/amffa-bot/data.ts';
+
+const HOY = '2026-12-16';
+const [maria, jorge, laura] = SOCIOS;
+const conBienvenida = (socio_id = 's1'): Estado => ({ ...estadoInicial(), socio_id, bienvenida: true });
+
+Deno.test('reconoce prácticas por sinónimos', () => {
+  assertEquals(findPractica('necesito una RMN de rodilla')?.id, 'resonancia');
+  assertEquals(findPractica('turno con el traumatologo')?.id, 'consulta_especialista');
+  assertEquals(findPractica('Resonancia magnética')?.id, 'resonancia');
+  assertEquals(findPractica('hola'), undefined);
+});
+
+Deno.test('cobertura según el plan del socio', () => {
+  const rm = findPractica('resonancia')!;
+  assertEquals(cobertura(maria, rm).porcentaje, 90);
+  assertEquals(cobertura(laura, rm).porcentaje, 100);
+  assertEquals(cobertura(jorge, findPractica('dentista')!).cubre, false);
+});
+
+Deno.test('recomienda primero el prestador preferido de la zona', () => {
+  const p = prestadores('resonancia', 'Quilmes');
+  assertEquals(p[0].prioridad, 1);
+  assertEquals(p[0].nombre, 'Instituto de Imágenes del Sur');
+});
+
+Deno.test('consulta de cobertura arma respuesta con autorización y prestador', () => {
+  const r = turno(conBienvenida(), { intencion: 'cobertura', practica: 'Resonancia magnética' }, HOY);
+  assertMatch(r.respuesta, /90%/);
+  assertMatch(r.respuesta, /Requiere autorización/);
+  assertMatch(r.respuesta, /Caballito/);
+  assertEquals(r.estado.flujo, 'orden');
+});
+
+Deno.test('baja: pregunta el motivo y después deriva con resumen', () => {
+  const a = turno(conBienvenida('s3'), { intencion: 'baja' }, HOY);
+  assertEquals(a.estado.flujo, 'baja_motivo');
+  const b = turno(a.estado, { intencion: 'respuesta', motivo_baja: 'me aumentaron mucho la cuota', motivo_categoria: 'precio' }, HOY);
+  assertEquals(b.salida, 'DERIVAR');
+  assertMatch(b.nota!, /Antigüedad: 7 años/);
+  assertMatch(b.nota!, /plan inferior/);
+  assertEquals(b.caso?.tipo, 'baja');
+});
+
+Deno.test('deuda: pago hoy bonifica recargo y pide comprobante', () => {
+  const d = deuda(jorge);
+  assertEquals(d.cuotas, 2);
+  const a = comando('#aviso', conBienvenida('s2'))!;
+  assertEquals(a.estado.flujo, 'deuda_opcion');
+  const b = turno(a.estado, { intencion: 'respuesta', opcion_pago: 'pago_hoy' }, HOY);
+  assertEquals(b.estado.deuda_monto, d.pago_hoy);
+  assertMatch(b.respuesta, /amffa\.cobranzas\.demo/);
+  const ok = turno(b.estado, { intencion: 'comprobante', imagen_tipo: 'comprobante', comprobante: { monto: d.pago_hoy, fecha: HOY, destino: 'amffa.cobranzas.demo' } }, HOY);
+  assertMatch(ok.respuesta, /Coincide/);
+  assertEquals(ok.caso?.tipo, 'pago');
+});
+
+Deno.test('comprobante con monto distinto: repregunta y a la segunda deriva', () => {
+  const e: Estado = { ...conBienvenida('s2'), flujo: 'deuda_comprobante', deuda_monto: 136000 };
+  const l = { intencion: 'comprobante' as const, imagen_tipo: 'comprobante' as const, comprobante: { monto: 100000, fecha: HOY } };
+  const a = turno(e, l, HOY);
+  assertEquals(a.salida, 'RESPONDER');
+  const b = turno(a.estado, l, HOY);
+  assertEquals(b.salida, 'DERIVAR');
+});
+
+Deno.test('orden: autoriza por reglas, pide faltantes, rechaza vencida y deriva cirugía', () => {
+  const base = { legible: true, socio_nombre: 'María Gómez', dni: '30111222', medico: 'Dr. Prueba', matricula: '12345', fecha_emision: '2026-12-10' };
+  const ok = decidirOrden(maria, { ...base, practica: 'Ecografía abdominal' }, HOY);
+  assertEquals(ok.tipo, 'autorizada');
+  assertEquals(decidirOrden(maria, { ...base, practica: undefined }, HOY).tipo, 'faltan');
+  assertEquals(decidirOrden(maria, { ...base, practica: 'Ecografía', fecha_emision: '2026-10-01' }, HOY).tipo, 'rechazo');
+  assertEquals(decidirOrden(maria, { ...base, practica: 'Cirugía programada' }, HOY).tipo, 'derivar');
+  assertEquals(decidirOrden(maria, { ...base, practica: 'Ecografía', socio_nombre: 'Otra Persona', dni: '1' }, HOY).tipo, 'derivar');
+});
+
+Deno.test('comprobante valida monto y destino', () => {
+  assert(validarComprobante({ monto: 1000, fecha: HOY, destino: 'amffa.cobranzas.demo' }, 1000, HOY).ok);
+  assert(!validarComprobante({ monto: 900, fecha: HOY }, 1000, HOY).ok);
+});
+
+Deno.test('comandos de demo cambian de socio', () => {
+  const r = comando('#socio 3', estadoInicial())!;
+  assertEquals(r.estado.socio_id, 's3');
+  assertMatch(r.respuesta, /Laura/);
+});
+
+Deno.test('audio: muestra la transcripción antes de responder', () => {
+  const r = turno(conBienvenida(), { intencion: 'cuenta_corriente', transcripcion: 'quiero mi cuenta corriente' }, HOY);
+  assertMatch(r.respuesta, /Te escuché/);
+  assertMatch(r.respuesta, /Cuenta corriente/);
+});

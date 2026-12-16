@@ -1,0 +1,98 @@
+// amffa-bot · servidor de la demo de Atención al Socio.
+// Botmaker es sólo el transporte: manda el mensaje y muestra la respuesta.
+import { descargar, leer, systemPrompt, type Lectura, type Media } from './ai.ts';
+import { comando, estadoInicial, socioDe, turno, type Estado, type Salida } from './brain.ts';
+import { PLANES } from './data.ts';
+import { hoyAR } from './rules.ts';
+
+const json = (status: number, body: unknown) =>
+  new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
+
+async function sha(v: string) {
+  const b = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(v));
+  return Array.from(new Uint8Array(b), (x) => x.toString(16).padStart(2, '0')).join('');
+}
+function igual(a: string, b: string) {
+  if (!a || !b || a.length !== b.length) return false;
+  let d = 0; for (let i = 0; i < a.length; i++) d |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  return d === 0;
+}
+
+// PostgREST con la clave de servicio (sólo del lado servidor).
+async function db(path: string, init: RequestInit = {}) {
+  const url = Deno.env.get('SUPABASE_URL')!, key = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!;
+  const r = await fetch(`${url}/rest/v1/${path}`, {
+    ...init, headers: { apikey: key, Authorization: `Bearer ${key}`, 'Content-Type': 'application/json', Prefer: 'return=representation', ...(init.headers || {}) },
+  });
+  if (!r.ok) throw new Error(`DB_${r.status}: ${(await r.text()).slice(0, 200)}`);
+  return r.status === 204 ? null : r.json();
+}
+
+type Sesion = { contact_ref: string; estado: Estado; ultimo_id: string | null; ultima_respuesta: Salida | null };
+
+async function cargar(ref: string): Promise<Sesion> {
+  const rows = await db(`amf_sesiones?contact_ref=eq.${ref}&select=*`);
+  return rows?.[0] || { contact_ref: ref, estado: estadoInicial(), ultimo_id: null, ultima_respuesta: null };
+}
+async function guardar(s: Sesion) {
+  await db('amf_sesiones?on_conflict=contact_ref', {
+    method: 'POST', headers: { Prefer: 'resolution=merge-duplicates,return=minimal' },
+    body: JSON.stringify({ ...s, updated_at: new Date().toISOString() }),
+  });
+}
+
+export async function atender(body: any, deps = { leer, descargar, now: () => new Date() }): Promise<Salida & { ignorar?: boolean }> {
+  const contacto = String(body.contact_id || '').replace(/\D/g, '');
+  const testers = (Deno.env.get('AMF_TESTERS') || '').split(',').map((x) => x.replace(/\D/g, '')).filter(Boolean);
+  if (testers.length && !testers.includes(contacto)) return { salida: 'RESPONDER', respuesta: '', estado: estadoInicial(), ignorar: true };
+  const ref = await sha('amf-contact-v1:' + contacto);
+  const sesion = await cargar(ref);
+  if (body.message_id && sesion.ultimo_id === body.message_id && sesion.ultima_respuesta) return sesion.ultima_respuesta;
+
+  const texto = String(body.text || '').slice(0, 2000);
+  const hoy = hoyAR(deps.now());
+  let r = comando(texto, sesion.estado);
+  if (!r) {
+    const media: Media[] = [];
+    for (const att of (Array.isArray(body.attachments) ? body.attachments : []).slice(0, 2)) {
+      const m = await deps.descargar(att);
+      if (typeof m === 'string') console.log('AMF MEDIA', m); else media.push(m);
+    }
+    const s = socioDe(sesion.estado);
+    const pendiente = ({
+      cobertura: 'qué práctica o zona necesita', baja_motivo: 'el motivo de la baja', deuda_opcion: 'si paga hoy o en plan de cuotas',
+      deuda_comprobante: 'la foto del comprobante de transferencia', orden: 'la foto de la orden médica',
+    } as Record<string, string>)[sesion.estado.flujo || ''] || '';
+    let lectura: Lectura;
+    try {
+      lectura = await deps.leer(systemPrompt({ socio: s.nombre, plan: PLANES[s.plan].nombre, zona: s.zona, pendiente, hoy }), texto, media);
+    } catch (e) {
+      console.log('AMF IA', String(e));
+      lectura = { intencion: 'otra', respuesta_libre: 'Disculpá, tuve un problema para procesar tu mensaje. ¿Me lo repetís?' };
+    }
+    r = turno(sesion.estado, lectura, hoy);
+  }
+  if (r.caso) {
+    await db('amf_casos', { method: 'POST', headers: { Prefer: 'return=minimal' },
+      body: JSON.stringify({ contact_ref: ref, socio: socioDe(r.estado).nro_socio, tipo: r.caso.tipo, resumen: r.caso.resumen, datos: r.caso.datos }) });
+  }
+  await guardar({ contact_ref: ref, estado: r.estado, ultimo_id: body.message_id || null, ultima_respuesta: { ...r, caso: undefined } });
+  return r;
+}
+
+Deno.serve(async (req) => {
+  if (req.method !== 'POST') return json(405, { error: 'METODO' });
+  const token = Deno.env.get('AMF_INTEGRATION_TOKEN') || '';
+  if (!igual(req.headers.get('X-AMF-Integration') || '', token)) return json(401, { error: 'NO_AUTORIZADO' });
+  let body: any;
+  try { body = await req.json(); } catch { return json(400, { error: 'JSON' }); }
+  if (!body || typeof body.contact_id !== 'string') return json(400, { error: 'CONTACTO' });
+  try {
+    const r = await atender(body);
+    if (r.ignorar) return json(200, { ok: true, salida: 'IGNORAR', respuesta: '' });
+    return json(200, { ok: true, salida: r.salida, respuesta: r.respuesta, nota: r.nota || '', prioridad: r.prioridad || 'normal' });
+  } catch (e) {
+    console.log('AMF ERROR', String(e));
+    return json(200, { ok: false, salida: 'RESPONDER', respuesta: 'Disculpá, tuve un problema técnico. Probá de nuevo en un momento 🙏' });
+  }
+});

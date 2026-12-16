@@ -1,0 +1,134 @@
+// Datos ficticios para la demo. Ningún dato corresponde a socios reales.
+// Montos en pesos enteros. Fechas ISO (AAAA-MM-DD).
+
+export type PlanId = 'base' | 'integral' | 'superior';
+export type Plan = { id: PlanId; nombre: string; cuota: number };
+
+export const PLANES: Record<PlanId, Plan> = {
+  base: { id: 'base', nombre: 'Plan Base', cuota: 68000 },
+  integral: { id: 'integral', nombre: 'Plan Integral', cuota: 94000 },
+  superior: { id: 'superior', nombre: 'Plan Superior', cuota: 132000 },
+};
+
+// Cobertura por plan: porcentaje cubierto, copago fijo y si requiere autorización previa.
+export type Cobertura = { cubre: boolean; porcentaje: number; copago: number; autorizacion: boolean; tope_anual?: number };
+export type Practica = {
+  id: string; nombre: string; sinonimos: string[]; valor_referencia: number;
+  autorizacion_automatica: boolean; // se puede autorizar por reglas si cumple todo
+  cobertura: Record<PlanId, Cobertura>;
+};
+
+const c = (cubre: boolean, porcentaje: number, copago: number, autorizacion: boolean, tope_anual?: number): Cobertura =>
+  ({ cubre, porcentaje, copago, autorizacion, ...(tope_anual ? { tope_anual } : {}) });
+
+export const PRACTICAS: Practica[] = [
+  { id: 'consulta_clinica', nombre: 'Consulta clínica', sinonimos: ['consulta', 'clinico', 'medico de cabecera', 'turno con el medico', 'medico clinico'],
+    valor_referencia: 18000, autorizacion_automatica: true,
+    cobertura: { base: c(true, 100, 3500, false), integral: c(true, 100, 0, false), superior: c(true, 100, 0, false) } },
+  { id: 'consulta_especialista', nombre: 'Consulta con especialista', sinonimos: ['especialista', 'cardiologo', 'dermatologo', 'traumatologo', 'ginecologo', 'oftalmologo', 'pediatra'],
+    valor_referencia: 24000, autorizacion_automatica: true,
+    cobertura: { base: c(true, 100, 5500, false), integral: c(true, 100, 2000, false), superior: c(true, 100, 0, false) } },
+  { id: 'laboratorio', nombre: 'Análisis de laboratorio', sinonimos: ['analisis', 'laboratorio', 'analisis de sangre', 'extraccion', 'hemograma', 'orina'],
+    valor_referencia: 32000, autorizacion_automatica: true,
+    cobertura: { base: c(true, 80, 0, false), integral: c(true, 100, 0, false), superior: c(true, 100, 0, false) } },
+  { id: 'radiografia', nombre: 'Radiografía', sinonimos: ['radiografia', 'rayos', 'placa', 'rx'],
+    valor_referencia: 28000, autorizacion_automatica: true,
+    cobertura: { base: c(true, 80, 0, false), integral: c(true, 100, 0, false), superior: c(true, 100, 0, false) } },
+  { id: 'ecografia', nombre: 'Ecografía', sinonimos: ['ecografia', 'eco', 'ecografia abdominal', 'ecodoppler'],
+    valor_referencia: 45000, autorizacion_automatica: true,
+    cobertura: { base: c(true, 70, 0, true), integral: c(true, 100, 0, false), superior: c(true, 100, 0, false) } },
+  { id: 'resonancia', nombre: 'Resonancia magnética', sinonimos: ['resonancia', 'rmn', 'resonancia magnetica', 'resonador'],
+    valor_referencia: 185000, autorizacion_automatica: true,
+    cobertura: { base: c(true, 60, 0, true), integral: c(true, 90, 0, true), superior: c(true, 100, 0, true) } },
+  { id: 'tomografia', nombre: 'Tomografía', sinonimos: ['tomografia', 'tac', 'tomografia computada'],
+    valor_referencia: 150000, autorizacion_automatica: true,
+    cobertura: { base: c(true, 60, 0, true), integral: c(true, 90, 0, true), superior: c(true, 100, 0, true) } },
+  { id: 'kinesiologia', nombre: 'Kinesiología (por sesión)', sinonimos: ['kinesiologia', 'kinesiologo', 'rehabilitacion', 'fisioterapia', 'kine'],
+    valor_referencia: 15000, autorizacion_automatica: true,
+    cobertura: { base: c(true, 70, 0, true, 10), integral: c(true, 100, 0, true, 25), superior: c(true, 100, 0, false, 40) } },
+  { id: 'cirugia_programada', nombre: 'Cirugía programada', sinonimos: ['cirugia', 'operacion', 'intervencion quirurgica', 'artroscopia'],
+    valor_referencia: 2400000, autorizacion_automatica: false,
+    cobertura: { base: c(true, 70, 0, true), integral: c(true, 90, 0, true), superior: c(true, 100, 0, true) } },
+  { id: 'odontologia', nombre: 'Odontología general', sinonimos: ['dentista', 'odontologo', 'limpieza dental', 'caries', 'odontologia'],
+    valor_referencia: 22000, autorizacion_automatica: true,
+    cobertura: { base: c(false, 0, 0, false), integral: c(true, 100, 0, false), superior: c(true, 100, 0, false) } },
+];
+
+// Topes de monto para autorizar automáticamente según plan (valor de referencia de la práctica).
+export const TOPE_AUTORIZACION_AUTOMATICA: Record<PlanId, number> = { base: 120000, integral: 200000, superior: 260000 };
+export const VIGENCIA_ORDEN_DIAS = 30;
+
+export type Prestador = {
+  id: string; nombre: string; zona: string; direccion: string; telefono: string;
+  practicas: string[]; prioridad: 1 | 2 | 3; // 1 = propio o preferido (el que le conviene a la entidad)
+};
+
+export const ZONAS = ['Caballito', 'Belgrano', 'Centro', 'Quilmes', 'La Plata', 'San Isidro'];
+const TODAS = PRACTICAS.map((p) => p.id);
+const DIAG = ['laboratorio', 'radiografia', 'ecografia', 'resonancia', 'tomografia'];
+
+export const PRESTADORES: Prestador[] = [
+  { id: 'p1', nombre: 'Centro Médico Propio Caballito', zona: 'Caballito', direccion: 'Av. Rivadavia 5200', telefono: '11 4000-1001', practicas: TODAS.filter((x) => x !== 'cirugia_programada'), prioridad: 1 },
+  { id: 'p2', nombre: 'Diagnóstico Acoyte', zona: 'Caballito', direccion: 'Acoyte 300', telefono: '11 4000-1002', practicas: DIAG, prioridad: 2 },
+  { id: 'p3', nombre: 'Sanatorio Parque Centenario', zona: 'Caballito', direccion: 'Díaz Vélez 4800', telefono: '11 4000-1003', practicas: [...DIAG, 'cirugia_programada', 'consulta_especialista'], prioridad: 3 },
+  { id: 'p4', nombre: 'Centro Médico Propio Belgrano', zona: 'Belgrano', direccion: 'Cabildo 2100', telefono: '11 4000-2001', practicas: TODAS.filter((x) => !['cirugia_programada', 'resonancia'].includes(x)), prioridad: 1 },
+  { id: 'p5', nombre: 'Imágenes Belgrano', zona: 'Belgrano', direccion: 'Juramento 2400', telefono: '11 4000-2002', practicas: ['resonancia', 'tomografia', 'ecografia', 'radiografia'], prioridad: 1 },
+  { id: 'p6', nombre: 'Clínica Barrancas', zona: 'Belgrano', direccion: 'Sucre 1500', telefono: '11 4000-2003', practicas: [...DIAG, 'cirugia_programada', 'consulta_especialista'], prioridad: 2 },
+  { id: 'p7', nombre: 'Policlínico Propio Centro', zona: 'Centro', direccion: 'Av. de Mayo 900', telefono: '11 4000-3001', practicas: TODAS, prioridad: 1 },
+  { id: 'p8', nombre: 'Diagnóstico Tribunales', zona: 'Centro', direccion: 'Talcahuano 500', telefono: '11 4000-3002', practicas: DIAG, prioridad: 3 },
+  { id: 'p9', nombre: 'Centro Médico Propio Quilmes', zona: 'Quilmes', direccion: 'Rivadavia 400, Quilmes', telefono: '11 4000-4001', practicas: TODAS.filter((x) => !['cirugia_programada', 'resonancia', 'tomografia'].includes(x)), prioridad: 1 },
+  { id: 'p10', nombre: 'Instituto de Imágenes del Sur', zona: 'Quilmes', direccion: 'Mitre 800, Quilmes', telefono: '11 4000-4002', practicas: ['resonancia', 'tomografia', 'ecografia'], prioridad: 1 },
+  { id: 'p11', nombre: 'Clínica Bernal', zona: 'Quilmes', direccion: 'Zapiola 100, Bernal', telefono: '11 4000-4003', practicas: [...DIAG, 'cirugia_programada'], prioridad: 2 },
+  { id: 'p12', nombre: 'Centro Médico Propio La Plata', zona: 'La Plata', direccion: 'Calle 7 Nº 1100', telefono: '221 400-5001', practicas: TODAS.filter((x) => x !== 'cirugia_programada'), prioridad: 1 },
+  { id: 'p13', nombre: 'Sanatorio Platense', zona: 'La Plata', direccion: 'Calle 51 Nº 600', telefono: '221 400-5002', practicas: [...DIAG, 'cirugia_programada'], prioridad: 2 },
+  { id: 'p14', nombre: 'Centro Médico Propio San Isidro', zona: 'San Isidro', direccion: 'Belgrano 300, San Isidro', telefono: '11 4000-6001', practicas: TODAS.filter((x) => x !== 'cirugia_programada'), prioridad: 1 },
+  { id: 'p15', nombre: 'Clínica del Bajo', zona: 'San Isidro', direccion: 'Primera Junta 800, San Isidro', telefono: '11 4000-6002', practicas: [...DIAG, 'cirugia_programada'], prioridad: 2 },
+];
+
+export type Movimiento = { fecha: string; concepto: string; debe: number; haber: number };
+export type Consumo = { fecha: string; practica: string; prestador: string; costo: number };
+export type Socio = {
+  id: string; nombre: string; nro_socio: string; dni: string; plan: PlanId; zona: string;
+  alta: string; cuotas_adeudadas: number; plan_pago_incumplido: boolean;
+  movimientos: Movimiento[]; consumos: Consumo[];
+};
+
+const cuotas = (plan: PlanId, meses: string[], pagadas: number): Movimiento[] =>
+  meses.flatMap((m, i) => {
+    const out: Movimiento[] = [{ fecha: `${m}-01`, concepto: `Cuota ${m.slice(5)}/${m.slice(0, 4)}`, debe: PLANES[plan].cuota, haber: 0 }];
+    if (i < pagadas) out.push({ fecha: `${m}-08`, concepto: 'Pago recibido', debe: 0, haber: PLANES[plan].cuota });
+    return out;
+  });
+const MESES = ['2026-07', '2026-08', '2026-09', '2026-10', '2026-11', '2026-12'];
+
+export const SOCIOS: Socio[] = [
+  { id: 's1', nombre: 'María Gómez', nro_socio: '100245', dni: '30111222', plan: 'integral', zona: 'Caballito', alta: '2021-03-01',
+    cuotas_adeudadas: 0, plan_pago_incumplido: false, movimientos: cuotas('integral', MESES, 6),
+    consumos: [
+      { fecha: '2026-09-12', practica: 'Consulta con especialista', prestador: 'Centro Médico Propio Caballito', costo: 24000 },
+      { fecha: '2026-10-03', practica: 'Análisis de laboratorio', prestador: 'Centro Médico Propio Caballito', costo: 32000 },
+    ] },
+  { id: 's2', nombre: 'Jorge Pérez', nro_socio: '100877', dni: '27333444', plan: 'base', zona: 'Quilmes', alta: '2023-08-01',
+    cuotas_adeudadas: 2, plan_pago_incumplido: false, movimientos: cuotas('base', MESES, 4),
+    consumos: [{ fecha: '2026-08-20', practica: 'Consulta clínica', prestador: 'Centro Médico Propio Quilmes', costo: 18000 }] },
+  { id: 's3', nombre: 'Laura Fernández', nro_socio: '099310', dni: '25555666', plan: 'superior', zona: 'Belgrano', alta: '2019-05-01',
+    cuotas_adeudadas: 0, plan_pago_incumplido: false, movimientos: cuotas('superior', MESES, 6),
+    consumos: [
+      { fecha: '2026-01-15', practica: 'Resonancia magnética', prestador: 'Imágenes Belgrano', costo: 185000 },
+      { fecha: '2026-03-02', practica: 'Kinesiología (10 sesiones)', prestador: 'Centro Médico Propio Belgrano', costo: 150000 },
+      { fecha: '2026-06-18', practica: 'Cirugía programada (artroscopia)', prestador: 'Clínica Barrancas', costo: 2400000 },
+      { fecha: '2026-09-09', practica: 'Consulta con especialista', prestador: 'Centro Médico Propio Belgrano', costo: 24000 },
+    ] },
+];
+
+// Cobranza: datos ficticios de cuenta destino.
+export const COBRANZA = { alias: 'amffa.cobranzas.demo', titular: 'Entidad de Salud (demo)', banco: 'Banco Demo' };
+export const RECARGO_MORA = 0.05; // por cuota atrasada; se bonifica si paga en el día
+export const MAX_CUOTAS_PLAN = 3; // plan de pago sin interés hasta 3 cuotas
+export const MAX_DEUDA_AUTOGESTION = 3; // más cuotas adeudadas → excepción, va a Tesorería
+
+export const FAQ = `Horario de atención administrativa: lunes a viernes de 8 a 18.
+Credencial digital: se descarga desde la app de socios o se pide por este WhatsApp.
+Reintegros: se presentan con factura a nombre del socio dentro de los 60 días; se acreditan en 15 días hábiles.
+Urgencias y emergencias: llamar al 0800-DEMO-111 (24 h).
+Cartilla completa: en la web de la entidad, sección Cartilla.`;
