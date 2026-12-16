@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Panel del asistente · Atención al Socio</title>
+<meta name="robots" content="noindex">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light;--bg:#fff;--ink:#0b0b10;--mut:#5b6170;--line:#e3e6ea;--acc:#00a862;--mist:#eafaf2;--err:#c62828}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 Inter,system-ui,sans-serif}
+header{background:var(--acc);color:#fff;padding:28px 20px 0}
+.wrap{max-width:1240px;margin:0 auto}
+h1{font:600 clamp(26px,4vw,40px)/1.05 'Space Grotesk',sans-serif;margin:0 0 8px}
+header p{margin:0 0 20px;max-width:70ch;opacity:.92}
+nav{display:flex;gap:4px;flex-wrap:wrap}
+nav button{font:600 15px Inter,sans-serif;border:0;background:transparent;color:#fff;padding:12px 18px;border-radius:10px 10px 0 0;cursor:pointer;min-height:44px}
+nav button[aria-selected=true]{background:var(--bg);color:var(--ink)}
+main{padding:20px}
+.bar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:14px}
+.bar .info{color:var(--mut);flex:1 1 300px}
+button.b{font:600 14px Inter,sans-serif;border:1px solid var(--ink);background:var(--ink);color:#fff;border-radius:8px;padding:9px 14px;cursor:pointer;min-height:40px}
+button.s{background:#fff;color:var(--ink)}
+button.d{background:#fff;color:var(--err);border-color:#f0c4c4}
+button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid #7fd8ae;outline-offset:1px}
+.scroll{overflow-x:auto;border:1px solid var(--line);border-radius:12px}
+table{border-collapse:collapse;width:100%;min-width:900px}
+th{font:600 12px Inter,sans-serif;color:var(--mut);text-align:left;padding:10px 8px;background:#f7f8f9;border-bottom:1px solid var(--line);white-space:nowrap}
+td{padding:6px 8px;border-bottom:1px solid var(--line);vertical-align:top}
+tr.sucio td{background:#fffbe6}
+tr.ok td{background:var(--mist);transition:background .6s}
+input,select,textarea{font:16px Inter,sans-serif;width:100%;border:1px solid var(--line);border-radius:6px;padding:7px 8px;background:#fff;color:var(--ink)}
+input[type=checkbox]{width:22px;height:22px}
+textarea{min-height:64px;resize:vertical}
+.acc{display:flex;gap:6px}
+#msg{min-height:22px;font-weight:500}
+#msg.e{color:var(--err)}#msg.o{color:var(--acc)}
+.login{max-width:420px;margin:40px auto;display:grid;gap:10px}
+.nota{font-size:13px;color:var(--mut);margin-top:12px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<header><div class="wrap">
+  <h1>Reglas y datos del asistente</h1>
+  <p>Lo que se edita acá es lo único que el asistente usa para responder. Cada cambio impacta en el próximo mensaje del socio, sin publicar nada.</p>
+  <nav role="tablist">
+    <button role="tab" data-t="socios" aria-selected="true">Padrón de socios</button>
+    <button role="tab" data-t="practicas" aria-selected="false">Autorizaciones</button>
+    <button role="tab" data-t="conocimiento" aria-selected="false">Base de conocimiento</button>
+  </nav>
+</div></header>
+
+<main class="wrap">
+  <form class="login" id="login" hidden>
+    <label for="clave"><b>Clave del panel</b></label>
+    <input id="clave" type="password" autocomplete="current-password" required>
+    <button class="b" type="submit">Entrar</button>
+  </form>
+  <section id="panel" hidden>
+    <div class="bar">
+      <div class="info" id="info"></div>
+      <button class="b s" id="recargar" type="button">Recargar</button>
+      <button class="b" id="agregar" type="button">Agregar fila</button>
+    </div>
+    <div id="msg" role="status"></div>
+    <div class="scroll"><table><thead id="th"></thead><tbody id="tb"></tbody></table></div>
+    <p class="nota">Datos ficticios para la demo.</p>
+  </section>
+</main>
+
+<script>
+{
+const API = 'https://bfflzbhrtaqenofharyt.supabase.co/functions/v1/amffa-admin';
+const T = {
+  socios: { info: 'Simula el export del sistema de gestión. El socio ingresa con su DNI; si el DNI cambia acá, su sesión se cierra en el próximo mensaje.',
+    cols: [['id','Id','t'],['nombre','Nombre','t'],['dni','DNI','t'],['nro_socio','Nº socio','t'],['plan','Plan','s:base,integral,superior'],['zona','Zona','t'],['alta','Alta','d'],['cuotas_adeudadas','Cuotas adeudadas','n'],['activo','Activo','b']] },
+  practicas: { info: 'Automática: el asistente autoriza si la orden cumple. Auditoría: deriva al equipo con el caso armado. Vigencia: días desde la fecha de la orden.',
+    cols: [['id','Id','t'],['nombre','Práctica','t'],['sinonimos','Sinónimos','a'],['autorizacion','Autorización','s:automatica,auditoria'],['vigencia_orden_dias','Vigencia (días)','n'],['planes','Planes que cubren','t'],['cobertura_pct','Cobertura %','n'],['copago','Copago $','n'],['valor_referencia','Valor ref. $','n'],['activa','Activa','b']] },
+  conocimiento: { info: 'Las únicas respuestas informativas que puede dar el asistente. Lo que no esté acá lo responde como fuera de alcance.',
+    cols: [['id','Id','t'],['tema','Tema','t'],['palabras_clave','Palabras clave','a'],['respuesta','Respuesta aprobada','a'],['activo','Activo','b']] },
+};
+let tab = 'socios', clave = '', filas = [];
+try { clave = sessionStorage.getItem('amf_clave') || ''; } catch {}
+const $ = (id) => document.getElementById(id);
+const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const msg = (t, k = '') => { $('msg').textContent = t; $('msg').className = k; };
+
+async function api(body) {
+  const r = await fetch(API, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-AMF-Admin': clave }, body: JSON.stringify({ tabla: tab, ...body }) });
+  const j = await r.json().catch(() => ({}));
+  if (r.status === 401) { salir(); throw new Error('Clave incorrecta'); }
+  if (!r.ok) throw new Error(j.error || 'Error ' + r.status);
+  return j;
+}
+function campo(c, v) {
+  const [k, , tipo] = c;
+  if (tipo === 'b') return `<input type="checkbox" data-k="${k}" ${v !== false ? 'checked' : ''} aria-label="${esc(c[1])}">`;
+  if (tipo === 'n') return `<input type="number" min="0" step="1" data-k="${k}" value="${esc(v)}" aria-label="${esc(c[1])}">`;
+  if (tipo === 'd') return `<input type="date" data-k="${k}" value="${esc(v)}" aria-label="${esc(c[1])}">`;
+  if (tipo === 'a') return `<textarea data-k="${k}" aria-label="${esc(c[1])}">${esc(v)}</textarea>`;
+  if (tipo.startsWith('s:')) return `<select data-k="${k}" aria-label="${esc(c[1])}">${tipo.slice(2).split(',').map((o) => `<option ${o === v ? 'selected' : ''}>${o}</option>`).join('')}</select>`;
+  return `<input data-k="${k}" value="${esc(v)}" aria-label="${esc(c[1])}">`;
+}
+function pintar() {
+  const t = T[tab];
+  $('info').textContent = t.info;
+  $('th').innerHTML = '<tr>' + t.cols.map((c) => `<th>${esc(c[1])}</th>`).join('') + '<th></th></tr>';
+  $('tb').innerHTML = filas.map((f, i) => `<tr data-i="${i}">${t.cols.map((c) => `<td>${campo(c, f[c[0]])}</td>`).join('')}<td><div class="acc"><button class="b" data-a="g" type="button">Guardar</button><button class="b d" data-a="x" type="button">Borrar</button></div></td></tr>`).join('');
+}
+function leerFila(tr) {
+  const o = {};
+  tr.querySelectorAll('[data-k]').forEach((el) => { o[el.dataset.k] = el.type === 'checkbox' ? el.checked : el.value; });
+  return o;
+}
+async function cargar() {
+  msg('Cargando…');
+  try { filas = (await api({ accion: 'leer' })).filas || []; pintar(); msg(''); } catch (e) { msg(e.message, 'e'); }
+}
+function salir() { clave = ''; try { sessionStorage.removeItem('amf_clave'); } catch {} $('panel').hidden = true; $('login').hidden = false; }
+function entrar() { $('login').hidden = true; $('panel').hidden = false; cargar(); }
+
+$('login').addEventListener('submit', (ev) => { ev.preventDefault(); clave = $('clave').value; try { sessionStorage.setItem('amf_clave', clave); } catch {} entrar(); });
+document.querySelectorAll('nav button').forEach((b) => b.addEventListener('click', () => {
+  tab = b.dataset.t;
+  document.querySelectorAll('nav button').forEach((x) => x.setAttribute('aria-selected', String(x === b)));
+  if (clave) cargar();
+}));
+$('recargar').addEventListener('click', cargar);
+$('agregar').addEventListener('click', () => { filas.push({}); pintar(); const tr = $('tb').lastElementChild; tr.classList.add('sucio'); tr.querySelector('input,textarea')?.focus(); });
+$('tb').addEventListener('input', (ev) => ev.target.closest('tr')?.classList.add('sucio'));
+$('tb').addEventListener('click', async (ev) => {
+  const b = ev.target.closest('button'); if (!b) return;
+  const tr = b.closest('tr'); const f = leerFila(tr);
+  if (b.dataset.a === 'g') {
+    b.disabled = true; msg('Guardando…');
+    try { await api({ accion: 'guardar', fila: f }); tr.classList.remove('sucio'); tr.classList.add('ok'); setTimeout(() => tr.classList.remove('ok'), 1200); msg('Guardado. El asistente ya usa este dato.', 'o'); }
+    catch (e) { msg(e.message, 'e'); }
+    b.disabled = false;
+  } else if (b.dataset.a === 'x') {
+    if (!f.id) { tr.remove(); return; }
+    if (b.dataset.c !== '1') { b.dataset.c = '1'; b.textContent = '¿Seguro?'; setTimeout(() => { b.dataset.c = ''; b.textContent = 'Borrar'; }, 3000); return; }
+    try { await api({ accion: 'borrar', id: f.id }); msg('Borrado.', 'o'); cargar(); } catch (e) { msg(e.message, 'e'); }
+  }
+});
+if (clave) entrar(); else $('login').hidden = false;
+}
+</script>
+</body>
+</html>
