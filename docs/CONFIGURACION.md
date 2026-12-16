@@ -32,7 +32,7 @@ Crear a mano estas variables: `amf_respuesta`, `amf_salida`, `amf_nota`, `amf_pr
 
 | Paso | Qué escribir | Qué muestra |
 | --- | --- | --- |
-| 1 | "Hola" y después el DNI `30111222` | Validación contra el padrón: María, Plan Integral, Caballito |
+| 1 | "Hola" y después el DNI `30111222` | Validación contra el padrón: María, Plan Premium Plata, La Plata |
 | 2 | Audio: "¿Mi plan cubre una resonancia de rodilla?" | Transcripción, cobertura del plan, necesidad de autorización y prestador preferido de la zona |
 | 3 | Foto de una orden de ecografía con sus datos | Lectura de la orden y autorización con número |
 | 4 | Foto de una orden de cirugía | Derivación a Autorizaciones con el caso armado (nota para el agente) |

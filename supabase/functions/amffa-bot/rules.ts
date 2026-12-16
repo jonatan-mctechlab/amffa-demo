@@ -43,8 +43,9 @@ export function cobertura(socio: Socio, practica: Practica): ResultadoCobertura 
 }
 
 export function prestadores(practicaId: string, zona: string, max = 2): Prestador[] {
-  return PRESTADORES.filter((p) => p.zona === zona && p.practicas.includes(practicaId))
-    .sort((a, b) => a.prioridad - b.prioridad).slice(0, max);
+  const todos = PRESTADORES.filter((p) => p.practicas.includes(practicaId));
+  const enZona = todos.filter((p) => p.zona === zona);
+  return (enZona.length ? enZona : todos).sort((a, b) => a.prioridad - b.prioridad).slice(0, max);
 }
 
 export function textoCobertura(socio: Socio, r: ResultadoCobertura, zona?: string): string {
@@ -64,7 +65,7 @@ export function textoCobertura(socio: Socio, r: ResultadoCobertura, zona?: strin
   const lista = prestadores(r.practica.id, z);
   if (lista.length) {
     const [rec, ...otros] = lista;
-    lineas.push('', `📍 Te recomiendo en *${z}*: *${rec.nombre}* — ${rec.direccion} (tel. ${rec.telefono}).`);
+    lineas.push('', `📍 Te recomiendo en *${rec.zona}*: *${rec.nombre}* — ${rec.direccion}${rec.telefono ? ` (tel. ${rec.telefono})` : ''}.`);
     if (otros.length) lineas.push(`Otra opción: ${otros.map((o) => `${o.nombre} — ${o.direccion}`).join('; ')}.`);
   } else {
     lineas.push('', `No tengo prestadores para esa práctica en ${z}. ¿Te sirve otra zona? (${ZONAS.join(', ')})`);
@@ -190,7 +191,7 @@ export function resumenRetencion(socio: Socio, motivo: string, categoria: string
   const saldo = socio.movimientos.reduce((s, m) => s + m.debe - m.haber, 0);
   const ratio = aportes12 ? consumo12 / aportes12 : 0;
   const sugerencia =
-    categoria === 'precio' ? (socio.plan !== 'base' ? 'Ofrecer pasar a un plan inferior o bonificación del 20% por 3 meses' : 'Ofrecer bonificación del 15% por 3 meses')
+    categoria === 'precio' ? (socio.plan !== 'balance' ? 'Ofrecer pasar a un plan inferior o bonificación del 20% por 3 meses' : 'Ofrecer bonificación del 15% por 3 meses')
     : categoria === 'cartilla' ? 'Mostrar prestadores propios en su zona y coordinar turno prioritario'
     : categoria === 'servicio' ? 'Asignar gestor personal y resolver el reclamo pendiente'
     : categoria === 'mudanza' ? 'Verificar cobertura en la nueva zona antes de procesar'

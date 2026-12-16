@@ -24,16 +24,17 @@ Deno.test('cobertura según el plan del socio', () => {
 });
 
 Deno.test('recomienda primero el prestador preferido de la zona', () => {
-  const p = prestadores('resonancia', 'Quilmes');
+  const p = prestadores('resonancia', 'La Plata');
   assertEquals(p[0].prioridad, 1);
-  assertEquals(p[0].nombre, 'Instituto de Imágenes del Sur');
+  assertEquals(p[0].nombre, 'Instituto de Diagnóstico de La Plata');
+  assertEquals(prestadores('resonancia', 'Berisso')[0].nombre, 'Instituto de Diagnóstico de La Plata'); // sin prestador en la zona: La Plata
 });
 
 Deno.test('consulta de cobertura arma respuesta con autorización y prestador', () => {
   const r = turno(conBienvenida(), { intencion: 'cobertura', practica: 'Resonancia magnética' }, HOY);
   assertMatch(r.respuesta, /90%/);
   assertMatch(r.respuesta, /Requiere autorización/);
-  assertMatch(r.respuesta, /Caballito/);
+  assertMatch(r.respuesta, /Instituto de Diagnóstico de La Plata/);
   assertEquals(r.estado.flujo, 'orden');
 });
 
@@ -102,7 +103,7 @@ Deno.test('identidad: pide DNI, valida contra el padrón y cierra si el padrón 
 });
 
 Deno.test('padrón: la deuda editada en la tabla impacta en cuenta corriente', () => {
-  const s = socioDesdeFila({ id: 's1', nombre: 'María Gómez', dni: '30.111.222', nro_socio: '100245', plan: 'integral', zona: 'Caballito', alta: '2021-03-01', cuotas_adeudadas: 3 })!;
+  const s = socioDesdeFila({ id: 's1', nombre: 'María Gómez', dni: '30.111.222', nro_socio: '100245', plan: 'premium_plata', zona: 'La Plata', alta: '2021-03-01', cuotas_adeudadas: 3 })!;
   assertEquals(s.dni, '30111222');
   assertEquals(deuda(s).cuotas, 3);
   assertEquals(socioDesdeFila({ id: 'x', nombre: 'X', dni: '1', nro_socio: '1', plan: 'oro', zona: 'Z', alta: '2020-01-01', cuotas_adeudadas: 0 }), null);
@@ -115,7 +116,7 @@ Deno.test('audio: muestra la transcripción antes de responder', () => {
 });
 
 Deno.test('orden distinta a la práctica consultada: autoriza y avisa', () => {
-  const c = turno(conBienvenida(), { intencion: 'cobertura', practica: 'Resonancia magnética', zona: 'Caballito' }, HOY);
+  const c = turno(conBienvenida(), { intencion: 'cobertura', practica: 'Resonancia magnética', zona: 'La Plata' }, HOY);
   const orden = { legible: true, socio_nombre: 'María Gómez', dni: '30111222', medico: 'Dr. Prueba', matricula: '12345', fecha_emision: '2026-12-10', practica: 'Ecografía abdominal' };
   const r = turno(c.estado, { intencion: 'autorizacion', imagen_tipo: 'orden', orden }, HOY);
   assert(r.respuesta.includes('Autorizada'));
@@ -125,7 +126,7 @@ Deno.test('orden distinta a la práctica consultada: autoriza y avisa', () => {
 });
 
 Deno.test('autorizaciones desde la tabla: automática, auditoría, vigencia y plan', () => {
-  const fila = (id: string, nombre: string, autorizacion: string, vigencia_orden_dias: number, planes = 'base,integral,superior') =>
+  const fila = (id: string, nombre: string, autorizacion: string, vigencia_orden_dias: number, planes = 'balance,premium_plata,premium_oro') =>
     ({ id, nombre, sinonimos: '', autorizacion, vigencia_orden_dias, planes, cobertura_pct: 90, copago: 0, valor_referencia: 2400000, activa: true });
   try {
     const orden = { legible: true, socio_nombre: 'María Gómez', dni: '30111222', medico: 'Dr. Prueba', fecha_emision: '2026-12-10' };
@@ -137,7 +138,7 @@ Deno.test('autorizaciones desde la tabla: automática, auditoría, vigencia y pl
     const v = decidirOrden(maria, { ...orden, practica: 'Ecografía' }, HOY);
     assertEquals(v.tipo, 'rechazo');
     assertMatch((v as { motivo: string }).motivo, /vigencia para Ecografía es de 3/);
-    setCatalogo(armarCatalogo([fila('ecografia', 'Ecografía', 'automatica', 30, 'superior')]));
+    setCatalogo(armarCatalogo([fila('ecografia', 'Ecografía', 'automatica', 30, 'premium_oro')]));
     assertEquals(decidirOrden(maria, { ...orden, practica: 'Ecografía' }, HOY).tipo, 'rechazo');
   } finally { setCatalogo(PRACTICAS); }
 });

@@ -67,7 +67,7 @@ textarea{min-height:64px;resize:vertical}
     </div>
     <div id="msg" role="status"></div>
     <div class="scroll"><table><thead id="th"></thead><tbody id="tb"></tbody></table></div>
-    <p class="nota">Datos ficticios para la demo.</p>
+    <p class="nota">Socios, cuotas, porcentajes y reglas son datos de demo. Planes y prestadores toman nombres reales.</p>
   </section>
 </main>
 
@@ -76,7 +76,7 @@ textarea{min-height:64px;resize:vertical}
 const API = 'https://bfflzbhrtaqenofharyt.supabase.co/functions/v1/amffa-admin';
 const T = {
   socios: { info: 'Simula el export del sistema de gestión. El socio ingresa con su DNI; si el DNI cambia acá, su sesión se cierra en el próximo mensaje.',
-    cols: [['id','Id','t'],['nombre','Nombre','t'],['dni','DNI','t'],['nro_socio','Nº socio','t'],['plan','Plan','s:base,integral,superior'],['zona','Zona','t'],['alta','Alta','d'],['cuotas_adeudadas','Cuotas adeudadas','n'],['activo','Activo','b']] },
+    cols: [['id','Id','t'],['nombre','Nombre','t'],['dni','DNI','t'],['nro_socio','Nº socio','t'],['plan','Plan','s:balance,premium_plata,premium_oro'],['zona','Zona','t'],['alta','Alta','d'],['cuotas_adeudadas','Cuotas adeudadas','n'],['activo','Activo','b']] },
   practicas: { info: 'Automática: el asistente autoriza si la orden cumple. Auditoría: deriva al equipo con el caso armado. Vigencia: días desde la fecha de la orden.',
     cols: [['id','Id','t'],['nombre','Práctica','t'],['sinonimos','Sinónimos','a'],['autorizacion','Autorización','s:automatica,auditoria'],['vigencia_orden_dias','Vigencia (días)','n'],['planes','Planes que cubren','t'],['cobertura_pct','Cobertura %','n'],['copago','Copago $','n'],['valor_referencia','Valor ref. $','n'],['activa','Activa','b']] },
   conocimiento: { info: 'Las únicas respuestas informativas que puede dar el asistente. Lo que no esté acá lo responde como fuera de alcance.',

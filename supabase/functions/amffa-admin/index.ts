@@ -9,7 +9,7 @@ const TABLAS: Record<string, { tabla: string; campos: Record<string, Campo>; ord
     campos: {
       id: { tipo: 'texto', requerido: true, max: 40 }, nombre: { tipo: 'texto', requerido: true, max: 80 },
       dni: { tipo: 'texto', requerido: true, max: 12 }, nro_socio: { tipo: 'texto', requerido: true, max: 20 },
-      plan: { tipo: 'texto', requerido: true, opciones: ['base', 'integral', 'superior'] }, zona: { tipo: 'texto', requerido: true, max: 40 },
+      plan: { tipo: 'texto', requerido: true, opciones: ['balance', 'premium_plata', 'premium_oro'] }, zona: { tipo: 'texto', requerido: true, max: 40 },
       alta: { tipo: 'fecha', requerido: true }, cuotas_adeudadas: { tipo: 'entero' }, activo: { tipo: 'bool' },
     },
   },

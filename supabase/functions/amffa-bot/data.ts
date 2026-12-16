@@ -1,13 +1,13 @@
 // Datos ficticios para la demo. Ningún dato corresponde a socios reales.
 // Montos en pesos enteros. Fechas ISO (AAAA-MM-DD).
 
-export type PlanId = 'base' | 'integral' | 'superior';
+export type PlanId = 'balance' | 'premium_plata' | 'premium_oro';
 export type Plan = { id: PlanId; nombre: string; cuota: number };
 
 export const PLANES: Record<PlanId, Plan> = {
-  base: { id: 'base', nombre: 'Plan Base', cuota: 68000 },
-  integral: { id: 'integral', nombre: 'Plan Integral', cuota: 94000 },
-  superior: { id: 'superior', nombre: 'Plan Superior', cuota: 132000 },
+  balance: { id: 'balance', nombre: 'Plan Balance', cuota: 98000 },
+  premium_plata: { id: 'premium_plata', nombre: 'Plan Premium Plata', cuota: 135000 },
+  premium_oro: { id: 'premium_oro', nombre: 'Plan Premium Oro', cuota: 182000 },
 };
 
 // Cobertura por plan: porcentaje cubierto, copago fijo y si requiere autorización previa.
@@ -26,34 +26,34 @@ const c = (cubre: boolean, porcentaje: number, copago: number, autorizacion: boo
 export const PRACTICAS: Practica[] = [
   { id: 'consulta_clinica', nombre: 'Consulta clínica', sinonimos: ['consulta', 'clinico', 'medico de cabecera', 'turno con el medico', 'medico clinico'],
     valor_referencia: 18000, autorizacion_automatica: true,
-    cobertura: { base: c(true, 100, 3500, false), integral: c(true, 100, 0, false), superior: c(true, 100, 0, false) } },
+    cobertura: { balance: c(true, 100, 3500, false), premium_plata: c(true, 100, 0, false), premium_oro: c(true, 100, 0, false) } },
   { id: 'consulta_especialista', nombre: 'Consulta con especialista', sinonimos: ['especialista', 'cardiologo', 'dermatologo', 'traumatologo', 'ginecologo', 'oftalmologo', 'pediatra'],
     valor_referencia: 24000, autorizacion_automatica: true,
-    cobertura: { base: c(true, 100, 5500, false), integral: c(true, 100, 2000, false), superior: c(true, 100, 0, false) } },
+    cobertura: { balance: c(true, 100, 5500, false), premium_plata: c(true, 100, 2000, false), premium_oro: c(true, 100, 0, false) } },
   { id: 'laboratorio', nombre: 'Análisis de laboratorio', sinonimos: ['analisis', 'laboratorio', 'analisis de sangre', 'extraccion', 'hemograma', 'orina'],
     valor_referencia: 32000, autorizacion_automatica: true,
-    cobertura: { base: c(true, 80, 0, false), integral: c(true, 100, 0, false), superior: c(true, 100, 0, false) } },
+    cobertura: { balance: c(true, 80, 0, false), premium_plata: c(true, 100, 0, false), premium_oro: c(true, 100, 0, false) } },
   { id: 'radiografia', nombre: 'Radiografía', sinonimos: ['radiografia', 'rayos', 'placa', 'rx'],
     valor_referencia: 28000, autorizacion_automatica: true,
-    cobertura: { base: c(true, 80, 0, false), integral: c(true, 100, 0, false), superior: c(true, 100, 0, false) } },
+    cobertura: { balance: c(true, 80, 0, false), premium_plata: c(true, 100, 0, false), premium_oro: c(true, 100, 0, false) } },
   { id: 'ecografia', nombre: 'Ecografía', sinonimos: ['ecografia', 'eco', 'ecografia abdominal', 'ecodoppler'],
     valor_referencia: 45000, autorizacion_automatica: true,
-    cobertura: { base: c(true, 70, 0, true), integral: c(true, 100, 0, false), superior: c(true, 100, 0, false) } },
+    cobertura: { balance: c(true, 70, 0, true), premium_plata: c(true, 100, 0, false), premium_oro: c(true, 100, 0, false) } },
   { id: 'resonancia', nombre: 'Resonancia magnética', sinonimos: ['resonancia', 'rmn', 'resonancia magnetica', 'resonador'],
     valor_referencia: 185000, autorizacion_automatica: true,
-    cobertura: { base: c(true, 60, 0, true), integral: c(true, 90, 0, true), superior: c(true, 100, 0, true) } },
+    cobertura: { balance: c(true, 60, 0, true), premium_plata: c(true, 90, 0, true), premium_oro: c(true, 100, 0, true) } },
   { id: 'tomografia', nombre: 'Tomografía', sinonimos: ['tomografia', 'tac', 'tomografia computada'],
     valor_referencia: 150000, autorizacion_automatica: true,
-    cobertura: { base: c(true, 60, 0, true), integral: c(true, 90, 0, true), superior: c(true, 100, 0, true) } },
+    cobertura: { balance: c(true, 60, 0, true), premium_plata: c(true, 90, 0, true), premium_oro: c(true, 100, 0, true) } },
   { id: 'kinesiologia', nombre: 'Kinesiología (por sesión)', sinonimos: ['kinesiologia', 'kinesiologo', 'rehabilitacion', 'fisioterapia', 'kine'],
     valor_referencia: 15000, autorizacion_automatica: true,
-    cobertura: { base: c(true, 70, 0, true, 10), integral: c(true, 100, 0, true, 25), superior: c(true, 100, 0, false, 40) } },
+    cobertura: { balance: c(true, 100, 4500, true, 25), premium_plata: c(true, 100, 0, true, 40), premium_oro: c(true, 100, 0, false, 45) } },
   { id: 'cirugia_programada', nombre: 'Cirugía programada', sinonimos: ['cirugia', 'operacion', 'intervencion quirurgica', 'artroscopia'],
     valor_referencia: 2400000, autorizacion_automatica: false,
-    cobertura: { base: c(true, 70, 0, true), integral: c(true, 90, 0, true), superior: c(true, 100, 0, true) } },
+    cobertura: { balance: c(true, 70, 0, true), premium_plata: c(true, 90, 0, true), premium_oro: c(true, 100, 0, true) } },
   { id: 'odontologia', nombre: 'Odontología general', sinonimos: ['dentista', 'odontologo', 'limpieza dental', 'caries', 'odontologia'],
     valor_referencia: 22000, autorizacion_automatica: true,
-    cobertura: { base: c(false, 0, 0, false), integral: c(true, 100, 0, false), superior: c(true, 100, 0, false) } },
+    cobertura: { balance: c(false, 0, 0, false), premium_plata: c(true, 100, 0, false), premium_oro: c(true, 100, 0, false) } },
 ];
 
 // Catálogo vigente: las prácticas de código, pisadas por las filas de la tabla amf_practicas.
@@ -74,7 +74,7 @@ export function practicaDesdeFila(f: FilaPractica): Practica | null {
   return {
     id: f.id, nombre, sinonimos: String(f.sinonimos || '').split(',').map((x) => x.trim()).filter(Boolean),
     valor_referencia: Math.max(0, Number(f.valor_referencia) || 0), autorizacion_automatica: f.autorizacion === 'automatica',
-    cobertura: { base: cob('base'), integral: cob('integral'), superior: cob('superior') },
+    cobertura: { balance: cob('balance'), premium_plata: cob('premium_plata'), premium_oro: cob('premium_oro') },
     vigencia_dias: Math.max(1, Number(f.vigencia_orden_dias) || VIGENCIA_ORDEN_DIAS), regla_tabla: true,
   };
 }
@@ -85,7 +85,7 @@ export function armarCatalogo(filas: FilaPractica[]): Practica[] {
 }
 
 // Topes de monto para autorizar automáticamente según plan (valor de referencia de la práctica).
-export const TOPE_AUTORIZACION_AUTOMATICA: Record<PlanId, number> = { base: 120000, integral: 200000, superior: 260000 };
+export const TOPE_AUTORIZACION_AUTOMATICA: Record<PlanId, number> = { balance: 120000, premium_plata: 200000, premium_oro: 260000 };
 export const VIGENCIA_ORDEN_DIAS = 30;
 
 export type Prestador = {
@@ -93,26 +93,14 @@ export type Prestador = {
   practicas: string[]; prioridad: 1 | 2 | 3; // 1 = propio o preferido (el que le conviene a la entidad)
 };
 
-export const ZONAS = ['Caballito', 'Belgrano', 'Centro', 'Quilmes', 'La Plata', 'San Isidro'];
-const TODAS = PRACTICAS.map((p) => p.id);
+export const ZONAS = ['La Plata', 'City Bell', 'Gonnet', 'Berisso', 'Ensenada'];
 const DIAG = ['laboratorio', 'radiografia', 'ecografia', 'resonancia', 'tomografia'];
 
+// Prestadores reales de La Plata que trabajan con la entidad. La prioridad ("el que nos conviene") es un supuesto de la demo.
 export const PRESTADORES: Prestador[] = [
-  { id: 'p1', nombre: 'Centro Médico Propio Caballito', zona: 'Caballito', direccion: 'Av. Rivadavia 5200', telefono: '11 4000-1001', practicas: TODAS.filter((x) => x !== 'cirugia_programada'), prioridad: 1 },
-  { id: 'p2', nombre: 'Diagnóstico Acoyte', zona: 'Caballito', direccion: 'Acoyte 300', telefono: '11 4000-1002', practicas: DIAG, prioridad: 2 },
-  { id: 'p3', nombre: 'Sanatorio Parque Centenario', zona: 'Caballito', direccion: 'Díaz Vélez 4800', telefono: '11 4000-1003', practicas: [...DIAG, 'cirugia_programada', 'consulta_especialista'], prioridad: 3 },
-  { id: 'p4', nombre: 'Centro Médico Propio Belgrano', zona: 'Belgrano', direccion: 'Cabildo 2100', telefono: '11 4000-2001', practicas: TODAS.filter((x) => !['cirugia_programada', 'resonancia'].includes(x)), prioridad: 1 },
-  { id: 'p5', nombre: 'Imágenes Belgrano', zona: 'Belgrano', direccion: 'Juramento 2400', telefono: '11 4000-2002', practicas: ['resonancia', 'tomografia', 'ecografia', 'radiografia'], prioridad: 1 },
-  { id: 'p6', nombre: 'Clínica Barrancas', zona: 'Belgrano', direccion: 'Sucre 1500', telefono: '11 4000-2003', practicas: [...DIAG, 'cirugia_programada', 'consulta_especialista'], prioridad: 2 },
-  { id: 'p7', nombre: 'Policlínico Propio Centro', zona: 'Centro', direccion: 'Av. de Mayo 900', telefono: '11 4000-3001', practicas: TODAS, prioridad: 1 },
-  { id: 'p8', nombre: 'Diagnóstico Tribunales', zona: 'Centro', direccion: 'Talcahuano 500', telefono: '11 4000-3002', practicas: DIAG, prioridad: 3 },
-  { id: 'p9', nombre: 'Centro Médico Propio Quilmes', zona: 'Quilmes', direccion: 'Rivadavia 400, Quilmes', telefono: '11 4000-4001', practicas: TODAS.filter((x) => !['cirugia_programada', 'resonancia', 'tomografia'].includes(x)), prioridad: 1 },
-  { id: 'p10', nombre: 'Instituto de Imágenes del Sur', zona: 'Quilmes', direccion: 'Mitre 800, Quilmes', telefono: '11 4000-4002', practicas: ['resonancia', 'tomografia', 'ecografia'], prioridad: 1 },
-  { id: 'p11', nombre: 'Clínica Bernal', zona: 'Quilmes', direccion: 'Zapiola 100, Bernal', telefono: '11 4000-4003', practicas: [...DIAG, 'cirugia_programada'], prioridad: 2 },
-  { id: 'p12', nombre: 'Centro Médico Propio La Plata', zona: 'La Plata', direccion: 'Calle 7 Nº 1100', telefono: '221 400-5001', practicas: TODAS.filter((x) => x !== 'cirugia_programada'), prioridad: 1 },
-  { id: 'p13', nombre: 'Sanatorio Platense', zona: 'La Plata', direccion: 'Calle 51 Nº 600', telefono: '221 400-5002', practicas: [...DIAG, 'cirugia_programada'], prioridad: 2 },
-  { id: 'p14', nombre: 'Centro Médico Propio San Isidro', zona: 'San Isidro', direccion: 'Belgrano 300, San Isidro', telefono: '11 4000-6001', practicas: TODAS.filter((x) => x !== 'cirugia_programada'), prioridad: 1 },
-  { id: 'p15', nombre: 'Clínica del Bajo', zona: 'San Isidro', direccion: 'Primera Junta 800, San Isidro', telefono: '11 4000-6002', practicas: [...DIAG, 'cirugia_programada'], prioridad: 2 },
+  { id: 'p1', nombre: 'Instituto de Diagnóstico de La Plata', zona: 'La Plata', direccion: 'Calle 3 Nº 1474', telefono: '', practicas: DIAG, prioridad: 1 },
+  { id: 'p2', nombre: 'Instituto Médico Platense', zona: 'La Plata', direccion: 'Calle 1 Nº 315', telefono: '', practicas: ['consulta_clinica', 'consulta_especialista', 'laboratorio', 'kinesiologia', 'ecografia', 'radiografia'], prioridad: 1 },
+  { id: 'p3', nombre: 'Hospital Italiano de La Plata', zona: 'La Plata', direccion: 'Calle 51 entre 29 y 30', telefono: '', practicas: [...DIAG, 'cirugia_programada', 'consulta_clinica', 'consulta_especialista'], prioridad: 2 },
 ];
 
 export type Movimiento = { fecha: string; concepto: string; debe: number; haber: number };
@@ -132,22 +120,22 @@ export const cuotas = (plan: PlanId, meses: string[], pagadas: number): Movimien
 export const MESES = ['2026-07', '2026-08', '2026-09', '2026-10', '2026-11', '2026-12'];
 
 export const SOCIOS: Socio[] = [
-  { id: 's1', nombre: 'María Gómez', nro_socio: '100245', dni: '30111222', plan: 'integral', zona: 'Caballito', alta: '2021-03-01',
-    cuotas_adeudadas: 0, plan_pago_incumplido: false, movimientos: cuotas('integral', MESES, 6),
+  { id: 's1', nombre: 'María Gómez', nro_socio: '100245', dni: '30111222', plan: 'premium_plata', zona: 'La Plata', alta: '2021-03-01',
+    cuotas_adeudadas: 0, plan_pago_incumplido: false, movimientos: cuotas('premium_plata', MESES, 6),
     consumos: [
-      { fecha: '2026-09-12', practica: 'Consulta con especialista', prestador: 'Centro Médico Propio Caballito', costo: 24000 },
-      { fecha: '2026-10-03', practica: 'Análisis de laboratorio', prestador: 'Centro Médico Propio Caballito', costo: 32000 },
+      { fecha: '2026-09-12', practica: 'Consulta con especialista', prestador: 'Instituto Médico Platense', costo: 24000 },
+      { fecha: '2026-10-03', practica: 'Análisis de laboratorio', prestador: 'Instituto Médico Platense', costo: 32000 },
     ] },
-  { id: 's2', nombre: 'Jorge Pérez', nro_socio: '100877', dni: '27333444', plan: 'base', zona: 'Quilmes', alta: '2023-08-01',
-    cuotas_adeudadas: 2, plan_pago_incumplido: false, movimientos: cuotas('base', MESES, 4),
-    consumos: [{ fecha: '2026-08-20', practica: 'Consulta clínica', prestador: 'Centro Médico Propio Quilmes', costo: 18000 }] },
-  { id: 's3', nombre: 'Laura Fernández', nro_socio: '099310', dni: '25555666', plan: 'superior', zona: 'Belgrano', alta: '2019-05-01',
-    cuotas_adeudadas: 0, plan_pago_incumplido: false, movimientos: cuotas('superior', MESES, 6),
+  { id: 's2', nombre: 'Jorge Pérez', nro_socio: '100877', dni: '27333444', plan: 'balance', zona: 'City Bell', alta: '2023-08-01',
+    cuotas_adeudadas: 2, plan_pago_incumplido: false, movimientos: cuotas('balance', MESES, 4),
+    consumos: [{ fecha: '2026-08-20', practica: 'Consulta clínica', prestador: 'Instituto Médico Platense', costo: 18000 }] },
+  { id: 's3', nombre: 'Laura Fernández', nro_socio: '099310', dni: '25555666', plan: 'premium_oro', zona: 'La Plata', alta: '2019-05-01',
+    cuotas_adeudadas: 0, plan_pago_incumplido: false, movimientos: cuotas('premium_oro', MESES, 6),
     consumos: [
-      { fecha: '2026-01-15', practica: 'Resonancia magnética', prestador: 'Imágenes Belgrano', costo: 185000 },
-      { fecha: '2026-03-02', practica: 'Kinesiología (10 sesiones)', prestador: 'Centro Médico Propio Belgrano', costo: 150000 },
-      { fecha: '2026-06-18', practica: 'Cirugía programada (artroscopia)', prestador: 'Clínica Barrancas', costo: 2400000 },
-      { fecha: '2026-09-09', practica: 'Consulta con especialista', prestador: 'Centro Médico Propio Belgrano', costo: 24000 },
+      { fecha: '2026-01-15', practica: 'Resonancia magnética', prestador: 'Instituto de Diagnóstico de La Plata', costo: 185000 },
+      { fecha: '2026-03-02', practica: 'Kinesiología (10 sesiones)', prestador: 'Instituto Médico Platense', costo: 150000 },
+      { fecha: '2026-06-18', practica: 'Cirugía programada (artroscopia)', prestador: 'Hospital Italiano de La Plata', costo: 2400000 },
+      { fecha: '2026-09-09', practica: 'Consulta con especialista', prestador: 'Instituto Médico Platense', costo: 24000 },
     ] },
 ];
 
@@ -155,7 +143,7 @@ export const SOCIOS: Socio[] = [
 // los consumos de ejemplo se toman del socio de muestra con el mismo id.
 export type FilaPadron = { id: string; nombre: string; dni: string; nro_socio: string; plan: string; zona: string; alta: string; cuotas_adeudadas: number };
 export function socioDesdeFila(f: FilaPadron): Socio | null {
-  if (!['base', 'integral', 'superior'].includes(f.plan)) return null;
+  if (!['balance', 'premium_plata', 'premium_oro'].includes(f.plan)) return null;
   const plan = f.plan as PlanId;
   const adeudadas = Math.max(0, Math.min(MESES.length, Number(f.cuotas_adeudadas) || 0));
   const muestra = SOCIOS.find((s) => s.id === f.id);
@@ -179,7 +167,9 @@ export const CONOCIMIENTO_BASE: Conocimiento[] = [
   { id: 'credencial', tema: 'Credencial digital', palabras_clave: 'credencial, carnet, tarjeta', respuesta: 'La credencial digital se descarga desde la app de socios. Si la necesitás ahora, escribí *humano* y te la enviamos por acá.' },
   { id: 'reintegros', tema: 'Reintegros', palabras_clave: 'reintegro, reembolso, devolución, factura', respuesta: 'Los reintegros se presentan con factura a nombre del socio dentro de los 60 días de la prestación y se acreditan en 15 días hábiles.' },
   { id: 'urgencias', tema: 'Urgencias y emergencias', palabras_clave: 'urgencia, emergencia, ambulancia, guardia', respuesta: 'Para urgencias y emergencias llamá al 0800-DEMO-111, disponible las 24 hs.' },
-  { id: 'planes', tema: 'Planes que ofrecemos', palabras_clave: 'planes, contratar, otras prepagas, competencia', respuesta: 'Ofrecemos tres planes propios: *Base*, *Integral* y *Superior*. No comercializamos planes de otras prepagas ni obras sociales.' },
+  { id: 'planes', tema: 'Planes que ofrecemos', palabras_clave: 'planes, contratar, otras prepagas, competencia', respuesta: 'Nuestros planes son *Balance*, *Start*, *Premium Plata*, *Premium Oro* y *Senior*, con adhesión individual o para tu grupo familiar. No comercializamos planes de otras prepagas ni obras sociales.' },
+  { id: 'sede', tema: 'Sede central', palabras_clave: 'sede, dirección, oficina, dónde están', respuesta: 'Nuestra sede central está en *Diagonal 75 Nº 350, La Plata*.' },
+  { id: 'farmacias', tema: 'Descuento en farmacias', palabras_clave: 'farmacia, medicamentos, remedios, descuento', respuesta: 'Tenés descuento en medicamentos en farmacias adheridas: *40%* en Balance y Premium Plata, *50%* en Premium Oro y *60%* en Senior.' },
   { id: 'medios_pago', tema: 'Medios de pago', palabras_clave: 'pagar, pago, débito, transferencia, tarjeta', respuesta: 'Podés pagar la cuota por transferencia al alias *amffa.cobranzas.demo*, con débito automático o en cualquier sucursal.' },
 ];
 let CONOCIMIENTO: Conocimiento[] = CONOCIMIENTO_BASE;
