@@ -49,6 +49,8 @@ nav button[aria-selected=true] span{background:rgba(4,19,13,.2);color:#04130d}
     <button role="tab" data-t="socios" aria-selected="true">Padrón de socios <span id="n-socios">·</span></button>
     <button role="tab" data-t="practicas" aria-selected="false">Autorizaciones <span id="n-practicas">·</span></button>
     <button role="tab" data-t="conocimiento" aria-selected="false">Base de conocimiento <span id="n-conocimiento">·</span></button>
+    <button role="tab" data-t="retencion" aria-selected="false">Retención <span id="n-retencion">·</span></button>
+    <button role="tab" data-t="casos" aria-selected="false">Gestiones <span id="n-casos">·</span></button>
   </nav>
 </div></header>
 
@@ -111,6 +113,9 @@ input[type=date]{color-scheme:dark}
 .pill{font-size:12px;font-weight:600;border-radius:20px;padding:3px 10px;border:1px solid var(--line2);color:var(--mut)}
 .pill.g{color:var(--acc);border-color:rgba(52,211,153,.4);background:rgba(52,211,153,.08)}
 .pill.y{color:var(--warn);border-color:rgba(251,191,36,.4);background:rgba(251,191,36,.08)}
+.pill.v{color:#c4b5fd;border-color:rgba(196,181,253,.4);background:rgba(196,181,253,.08)}
+.pill.c{color:#7dd3fc;border-color:rgba(125,211,252,.4);background:rgba(125,211,252,.08)}
+.res{margin:0;white-space:pre-wrap;font:14px/1.55 Inter,sans-serif;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:12px 14px}
 .acts{display:flex;gap:8px;align-items:center}
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:12px 14px}
 .f{display:grid;gap:6px;align-content:start}
@@ -135,12 +140,16 @@ input[type=date]{color-scheme:dark}
 {
 const API = 'https://bfflzbhrtaqenofharyt.supabase.co/functions/v1/amffa-admin';
 const PLANES = [['balance', 'Balance'], ['premium_plata', 'Premium Plata'], ['premium_oro', 'Premium Oro']];
+const TARGETS = [['estandar', 'Estándar'], ['rentable', 'Rentable'], ['muy_rentable', 'Muy rentable']];
+const tLabel = (v) => (TARGETS.find(([k]) => k === v) || [, v || ''])[1];
+const TIPOS = { autorizacion: ['Autorización', 'g'], retencion: ['Retención aceptada', 'g'], baja: ['Baja derivada', 'y'], pago: ['Pago registrado', 'g'], deuda_excepcion: ['Deuda · excepción', 'y'], derivacion: ['Derivación', ''] };
 const T = {
   socios: {
     info: 'Simula el export del sistema de gestión. El socio ingresa con su DNI; si el DNI cambia acá, su sesión se cierra en el próximo mensaje.',
     titulo: (f) => f.nombre || 'Nuevo socio', sub: (f) => [f.dni && 'DNI ' + f.dni, f.nro_socio && 'Socio ' + f.nro_socio].filter(Boolean).join(' · '),
     pill: (f) => (+f.cuotas_adeudadas ? [`${f.cuotas_adeudadas} cuotas adeudadas`, 'y'] : ['Al día', 'g']), act: 'activo',
-    campos: [['nombre', 'Nombre', 't'], ['dni', 'DNI', 't'], ['nro_socio', 'Nº de socio', 't'], ['plan', 'Plan', 's', PLANES], ['zona', 'Zona', 't'],
+    pill2: (f) => ['Target: ' + tLabel(f.target || 'estandar'), f.target === 'muy_rentable' ? 'v' : f.target === 'rentable' ? 'c' : ''],
+    campos: [['nombre', 'Nombre', 't'], ['dni', 'DNI', 't'], ['nro_socio', 'Nº de socio', 't'], ['plan', 'Plan', 's', PLANES], ['target', 'Target del socio', 's', TARGETS], ['zona', 'Zona', 't'],
       ['alta', 'Fecha de alta', 'd'], ['cuotas_adeudadas', 'Cuotas adeudadas', 'n'], ['id', 'Id interno', 't']],
   },
   practicas: {
@@ -151,6 +160,13 @@ const T = {
       ['vigencia_orden_dias', 'Vigencia de la orden (días)', 'n'], ['cobertura_pct', 'Cobertura %', 'n'], ['copago', 'Copago $', 'n'],
       ['valor_referencia', 'Valor de referencia $', 'n'], ['planes', 'Planes que la cubren', 'm', PLANES], ['sinonimos', 'Sinónimos (separados por coma)', 'a'], ['id', 'Id interno', 't']],
   },
+  retencion: {
+    info: 'Cuando un socio pide la baja, el asistente registra el motivo y le ofrece en orden las instancias de su target. Si rechaza todas, lo deriva al agente con el resumen. Los socios sin modelo (Estándar) se derivan directo.',
+    titulo: (f) => f.target ? `${tLabel(f.target)} · Oferta ${f.instancia || '?'}` : 'Nueva oferta', sub: (f) => f.id ? 'Id ' + f.id : '',
+    pill: (f) => [f.descuento_pct ? `${f.descuento_pct}% durante ${f.meses} meses` : 'Sin definir', 'g'], act: 'activo',
+    campos: [['target', 'Target', 's', TARGETS], ['instancia', 'Instancia (orden)', 'n'], ['descuento_pct', 'Descuento %', 'n'], ['meses', 'Meses', 'n'], ['id', 'Id interno', 't']],
+  },
+  casos: { ro: true, info: 'Todo lo que resolvió o derivó el asistente queda registrado acá: autorizaciones con número, retenciones aceptadas, bajas derivadas y pagos para Tesorería.' },
   conocimiento: {
     info: 'Las únicas respuestas informativas que puede dar el asistente. Lo que no esté acá lo responde como fuera de alcance.',
     titulo: (f) => f.tema || 'Nuevo tema', sub: (f) => f.id ? 'Id ' + f.id : '',
@@ -190,13 +206,25 @@ function tarjeta(f, i) {
   const t = T[tab], [pt, pc] = t.pill(f), on = f[t.act] !== false;
   return `<article class="card ${on ? '' : 'off'}" data-i="${i}">
     <div class="ch"><h3>${esc(t.titulo(f))}<small>${esc(t.sub(f))}</small></h3>
-      <span class="pill ${pc}">${esc(pt)}</span>
+      ${t.pill2 ? `<span class="pill ${t.pill2(f)[1]}">${esc(t.pill2(f)[0])}</span>` : ''}<span class="pill ${pc}">${esc(pt)}</span>
       <label class="sw"><input type="checkbox" data-k="${t.act}" ${on ? 'checked' : ''}><span>${on ? 'Activo' : 'Inactivo'}</span></label>
       <div class="acts"><button class="btn pri" data-a="g" type="button">Guardar</button><button class="btn del" data-a="x" type="button">Borrar</button></div></div>
     <div class="grid">${t.campos.map((c) => campo(c, f[c[0]], tab + i)).join('')}</div></article>`;
 }
+function gestion(f) {
+  const [l, c] = TIPOS[f.tipo] || [f.tipo, ''];
+  const fecha = f.creado ? new Date(f.creado).toLocaleString('es-AR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : '';
+  return `<article class="card gest"><div class="ch"><h3>${esc(l)}<small>${esc(fecha)} · Socio ${esc(f.socio)}</small></h3><span class="pill ${c}">#${esc(f.id)}</span></div><pre class="res">${esc(f.resumen)}</pre></article>`;
+}
 function pintar() {
   $('info').textContent = T[tab].info;
+  $('agregar').hidden = !!T[tab].ro;
+  if (T[tab].ro) {
+    const q = filtro.toLowerCase();
+    const vis = filas.filter((f) => !q || JSON.stringify(f).toLowerCase().includes(q));
+    $('lista').innerHTML = vis.length ? vis.map(gestion).join('') : '<div class="vacio">Todavía no hay gestiones registradas.</div>';
+    return;
+  }
   const q = filtro.toLowerCase();
   const vis = filas.map((f, i) => [f, i]).filter(([f]) => !q || JSON.stringify(f).toLowerCase().includes(q));
   $('lista').innerHTML = vis.length ? vis.map(([f, i]) => tarjeta(f, i)).join('') : '<div class="vacio">No hay registros para mostrar.</div>';
@@ -233,7 +261,7 @@ $('buscar').addEventListener('input', (ev) => { filtro = ev.target.value; pintar
 $('recargar').addEventListener('click', cargar);
 $('agregar').addEventListener('click', () => {
   filas.unshift(tab === 'practicas' ? { autorizacion: 'automatica', vigencia_orden_dias: 30, planes: 'balance,premium_plata,premium_oro', cobertura_pct: 100, copago: 0, valor_referencia: 0 }
-    : tab === 'socios' ? { plan: 'balance', cuotas_adeudadas: 0 } : {});
+    : tab === 'socios' ? { plan: 'balance', cuotas_adeudadas: 0, target: 'estandar' } : tab === 'retencion' ? { target: 'rentable', instancia: 1, descuento_pct: 10, meses: 3 } : {});
   filtro = ''; $('buscar').value = ''; pintar();
   const c = $('lista').firstElementChild; c.classList.add('sucio'); c.querySelector('.grid input,.grid textarea')?.focus();
 });

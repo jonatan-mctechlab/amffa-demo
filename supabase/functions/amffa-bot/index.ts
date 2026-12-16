@@ -2,7 +2,7 @@
 // Botmaker es sólo el transporte: manda el mensaje y muestra la respuesta.
 import { descargar, leer, systemPrompt, type Lectura, type Media } from './ai.ts';
 import { comando, estadoInicial, identidad, socioDe, turno, type Estado, type Salida } from './brain.ts';
-import { armarCatalogo, PLANES, setCatalogo, setConocimiento, type Conocimiento, socioDesdeFila, type FilaPadron, type FilaPractica, type Socio } from './data.ts';
+import { armarCatalogo, PLANES, setCatalogo, setConocimiento, setRetencion, type Conocimiento, type Oferta, socioDesdeFila, type FilaPadron, type FilaPractica, type Socio } from './data.ts';
 import { hoyAR } from './rules.ts';
 
 const json = (status: number, body: unknown) =>
@@ -30,7 +30,7 @@ async function db(path: string, init: RequestInit = {}) {
 }
 
 async function cargarPadron(): Promise<Socio[]> {
-  const filas: FilaPadron[] = await db('amf_socios?activo=eq.true&select=id,nombre,dni,nro_socio,plan,zona,alta,cuotas_adeudadas&order=id') || [];
+  const filas: FilaPadron[] = await db('amf_socios?activo=eq.true&select=id,nombre,dni,nro_socio,plan,zona,alta,cuotas_adeudadas,target&order=id') || [];
   return filas.map(socioDesdeFila).filter((s): s is Socio => !!s);
 }
 
@@ -44,6 +44,12 @@ async function cargarPracticas() {
 async function cargarConocimiento() {
   const filas: (Conocimiento & { activo: boolean })[] = await db('amf_conocimiento?select=id,tema,palabras_clave,respuesta,activo&order=id') || [];
   setConocimiento(filas.filter((f) => f.activo && f.respuesta?.trim()).map(({ id, tema, palabras_clave, respuesta }) => ({ id, tema, palabras_clave: palabras_clave || '', respuesta: respuesta.trim() })));
+}
+
+// Modelos de retención por target (tabla amf_retencion): se leen en cada mensaje.
+async function cargarRetencion() {
+  const filas: (Oferta & { activo: boolean })[] = await db('amf_retencion?select=id,target,instancia,descuento_pct,meses,activo&order=target,instancia') || [];
+  setRetencion(filas.filter((f) => f.activo).map(({ id, target, instancia, descuento_pct, meses }) => ({ id, target, instancia: Number(instancia), descuento_pct: Number(descuento_pct), meses: Number(meses) })));
 }
 
 type Sesion = { contact_ref: string; estado: Estado; ultimo_id: string | null; ultima_respuesta: Salida | null };
@@ -74,7 +80,7 @@ export async function atender(body: any, deps = { leer, descargar, now: () => ne
 
   const texto = String(body.text || '').slice(0, 2000);
   const hoy = hoyAR(deps.now());
-  const [padron] = await Promise.all([cargarPadron(), cargarPracticas(), cargarConocimiento()]);
+  const [padron] = await Promise.all([cargarPadron(), cargarPracticas(), cargarConocimiento(), cargarRetencion()]);
   const id = identidad(texto, sesion.estado, padron);
   if (id.salida) {
     await guardar({ contact_ref: ref, estado: id.estado, ultimo_id: body.message_id || null, ultima_respuesta: id.salida });
@@ -90,7 +96,7 @@ export async function atender(body: any, deps = { leer, descargar, now: () => ne
     }
     const s = socioDe(sesion.estado, padron);
     const pendiente = ({
-      cobertura: 'qué práctica o zona necesita', baja_motivo: 'el motivo de la baja', deuda_opcion: 'si paga hoy o en plan de cuotas',
+      cobertura: 'qué práctica o zona necesita', baja_motivo: 'el motivo de la baja', retencion: 'si acepta el descuento ofrecido (afirma=true) o insiste con la baja (niega=true)', deuda_opcion: 'si paga hoy o en plan de cuotas',
       deuda_comprobante: 'la foto del comprobante de transferencia', orden: 'la foto de la orden médica',
     } as Record<string, string>)[sesion.estado.flujo || ''] || '';
     let lectura: Lectura | undefined;

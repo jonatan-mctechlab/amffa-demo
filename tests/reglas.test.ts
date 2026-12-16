@@ -38,14 +38,32 @@ Deno.test('consulta de cobertura arma respuesta con autorización y prestador', 
   assertEquals(r.estado.flujo, 'orden');
 });
 
-Deno.test('baja: pregunta el motivo y después deriva con resumen', () => {
-  const a = turno(conBienvenida('s3'), { intencion: 'baja' }, HOY);
+Deno.test('baja sin modelo de retención (estándar): registra motivo y deriva con resumen', () => {
+  const a = turno(conBienvenida('s2'), { intencion: 'baja' }, HOY);
   assertEquals(a.estado.flujo, 'baja_motivo');
   const b = turno(a.estado, { intencion: 'respuesta', motivo_baja: 'me aumentaron mucho la cuota', motivo_categoria: 'precio' }, HOY);
   assertEquals(b.salida, 'DERIVAR');
-  assertMatch(b.nota!, /Antigüedad: 7 años/);
-  assertMatch(b.nota!, /plan inferior/);
+  assertMatch(b.nota!, /Sin modelo de retención/);
   assertEquals(b.caso?.tipo, 'baja');
+});
+
+Deno.test('retención por target: 2 ofertas y al tercer no deriva', () => {
+  const motivo = { motivo_baja: 'me aumentaron la cuota', motivo_categoria: 'precio' as const };
+  const a = turno(conBienvenida('s3'), { intencion: 'baja', ...motivo }, HOY); // Laura: rentable
+  assertEquals(a.estado.flujo, 'retencion');
+  assertMatch(a.respuesta, /10% de descuento en tu cuota durante 3 meses/);
+  const b = turno(a.estado, { intencion: 'respuesta', niega: true }, HOY);
+  assertMatch(b.respuesta, /15% de descuento.*6 meses/);
+  const c = turno(b.estado, { intencion: 'baja', niega: true }, HOY);
+  assertEquals(c.salida, 'DERIVAR');
+  assertMatch(c.nota!, /Antigüedad: 7 años/);
+  assertMatch(c.nota!, /Target: Rentable · Rechazó 2 ofertas: 10% x 3 meses; 15% x 6 meses/);
+  const m = turno(conBienvenida('s1'), { intencion: 'baja', ...motivo }, HOY); // María: muy rentable
+  assertMatch(m.respuesta, /20% de descuento/);
+  const ok = turno(m.estado, { intencion: 'respuesta', afirma: true }, HOY);
+  assertEquals(ok.salida, 'RESPONDER');
+  assertEquals(ok.caso?.tipo, 'retencion');
+  assertEquals(ok.estado.flujo, null);
 });
 
 Deno.test('deuda: pago hoy bonifica recargo y pide comprobante', () => {

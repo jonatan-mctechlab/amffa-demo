@@ -1,17 +1,18 @@
 // Lógica de cada turno. Pura: recibe estado + lectura de la IA y devuelve respuesta, estado y caso.
-import { conocimiento, PLANES, SOCIOS, type Socio } from './data.ts';
+import { conocimiento, ofertasDe, PLANES, SOCIOS, TARGETS, type Oferta, type Socio } from './data.ts';
 import type { Lectura } from './ai.ts';
 import {
   cobertura, decidirOrden, deuda, fechaAR, findPractica, findZona, pesos, resumenRetencion,
   textoAvisoDeuda, textoCobertura, textoCuentaCorriente, textoDatosPago, validarComprobante,
 } from './rules.ts';
 
-export type Flujo = null | 'cobertura' | 'baja_motivo' | 'deuda_opcion' | 'deuda_comprobante' | 'orden';
+export type Flujo = null | 'cobertura' | 'baja_motivo' | 'retencion' | 'deuda_opcion' | 'deuda_comprobante' | 'orden';
 export type Estado = {
   socio_id: string; flujo: Flujo; bienvenida: boolean; dni?: string;
   practica?: string; zona?: string; deuda_monto?: number; intentos_comprobante?: number;
+  ret_instancia?: number; ret_motivo?: string; ret_categoria?: string;
 };
-export type Caso = { tipo: 'baja' | 'autorizacion' | 'pago' | 'deuda_excepcion' | 'derivacion'; resumen: string; datos: Record<string, unknown> };
+export type Caso = { tipo: 'baja' | 'retencion' | 'autorizacion' | 'pago' | 'deuda_excepcion' | 'derivacion'; resumen: string; datos: Record<string, unknown> };
 export type Salida = { salida: 'RESPONDER' | 'DERIVAR'; respuesta: string; nota?: string; prioridad?: 'normal' | 'alta'; estado: Estado; caso?: Caso };
 
 export const socioDe = (e: Estado, padron: Socio[] = SOCIOS): Socio => padron.find((s) => s.id === e.socio_id) || padron[0] || SOCIOS[0];
@@ -100,8 +101,12 @@ export function turno(e0: Estado, l: Lectura, hoy: string, padron: Socio[] = SOC
   if (l.imagen_tipo === 'otra') return out('Recibí la imagen, pero no parece una orden médica ni un comprobante. ¿Me contás qué necesitás?');
 
   // 2) Respuestas a lo que el bot estaba esperando.
+  if (e.flujo === 'retencion') {
+    const r = respuestaRetencion(s, e, l, hoy, out, der);
+    if (r) return r;
+  }
   if (e.flujo === 'baja_motivo' && (l.motivo_baja || l.intencion === 'respuesta' || l.intencion === 'baja' || l.intencion === 'otra')) {
-    return baja(s, e, l.motivo_baja || l.transcripcion || '', l.motivo_categoria || 'otro', hoy, der);
+    return baja(s, e, l.motivo_baja || l.transcripcion || '', l.motivo_categoria || 'otro', hoy, out, der);
   }
   if (e.flujo === 'deuda_opcion' && (l.opcion_pago === 'pago_hoy' || l.opcion_pago === 'plan_pago')) return opcionPago(s, e, l.opcion_pago, out);
   if (e.flujo === 'cobertura' && (l.practica || l.zona) && !['baja', 'deuda', 'cuenta_corriente', 'humano'].includes(l.intencion)) {
@@ -116,7 +121,7 @@ export function turno(e0: Estado, l: Lectura, hoy: string, padron: Socio[] = SOC
     case 'cobertura': case 'prestadores': return consultaCobertura(s, e, l, out);
     case 'autorizacion': return out('Dale 📋 Mandame una *foto de la orden médica* (que se vea completa: tus datos, la práctica, la fecha y la firma del médico) y la gestiono ahora.', { ...e, flujo: 'orden' });
     case 'baja':
-      if (l.motivo_baja) return baja(s, e, l.motivo_baja, l.motivo_categoria || 'otro', hoy, der);
+      if (l.motivo_baja) return baja(s, e, l.motivo_baja, l.motivo_categoria || 'otro', hoy, out, der);
       return out(`Lamento que estés pensando en irte, ${nombre(s)} 😔 Antes de pasarte con el equipo, ¿me contás por qué querés darte de baja? Así lo dejamos registrado y te pueden dar una mejor respuesta.`, { ...e, flujo: 'baja_motivo' });
     case 'deuda': {
       const d = deuda(s);
@@ -149,10 +154,48 @@ function consultaCobertura(s: Socio, e: Estado, l: Lectura, out: Out): Salida {
   return out(textoCobertura(s, r, zona), { ...e, flujo: r.autorizacion ? 'orden' : null, practica: practica.id, zona });
 }
 
-function baja(s: Socio, e: Estado, motivo: string, categoria: string, hoy: string, der: Der): Salida {
-  const nota = resumenRetencion(s, motivo, categoria, hoy);
-  return der(`Gracias por contarme, ${nombre(s)} 🙏 Dejé registrado el motivo. Te paso con una persona del equipo que va a revisar tu caso y comunicarse con vos.`,
-    nota, { tipo: 'baja', resumen: nota, datos: { socio: s.nro_socio, motivo, categoria } }, 'alta');
+// Baja: primero se registra el motivo; si el target del socio tiene ofertas, se ofrecen en orden.
+// Si rechaza todas (o no hay modelo para su target), se deriva al agente con el resumen de retención.
+const cuotaCon = (s: Socio, o: Oferta) => Math.round(PLANES[s.plan].cuota * (100 - o.descuento_pct) / 100);
+function textoOferta(s: Socio, o: Oferta, n: number) {
+  const det = `*${o.descuento_pct}% de descuento en tu cuota durante ${o.meses} meses* (pagarías ${pesos(cuotaCon(s, o))} en lugar de ${pesos(PLANES[s.plan].cuota)})`;
+  return n === 1
+    ? `Gracias por contarme, ${nombre(s)} 🙏 Dejé registrado el motivo.\n\nAntes de avanzar con la baja, queremos que te quedes: te ofrecemos ${det}. ¿Lo aceptás?`
+    : `Te entiendo. Hagamos un último esfuerzo: te ofrecemos ${det}. ¿Te quedás con nosotros?`;
+}
+function derivarBaja(s: Socio, motivo: string, categoria: string, hoy: string, rechazadas: Oferta[], der: Der): Salida {
+  const extra = `Target: ${TARGETS[s.target]} · ` + (rechazadas.length
+    ? `Rechazó ${rechazadas.length} ofertas: ${rechazadas.map((o) => `${o.descuento_pct}% x ${o.meses} meses`).join('; ')}`
+    : 'Sin modelo de retención automática para su target');
+  const nota = resumenRetencion(s, motivo, categoria, hoy) + '\n' + extra;
+  const txt = rechazadas.length
+    ? `Entendido, ${nombre(s)}. Te paso con una persona del equipo para avanzar con tu baja; ya tiene todo el detalle, no vas a tener que repetir nada 🙏`
+    : `Gracias por contarme, ${nombre(s)} 🙏 Dejé registrado el motivo. Te paso con una persona del equipo que va a revisar tu caso y comunicarse con vos.`;
+  return der(txt, nota, { tipo: 'baja', resumen: nota, datos: { socio: s.nro_socio, motivo, categoria, target: s.target, ofertas_rechazadas: rechazadas.map((o) => o.id) } }, 'alta');
+}
+function baja(s: Socio, e: Estado, motivo: string, categoria: string, hoy: string, out: Out, der: Der): Salida {
+  const ofertas = ofertasDe(s.target);
+  if (!ofertas.length) return derivarBaja(s, motivo, categoria, hoy, [], der);
+  return out(textoOferta(s, ofertas[0], 1), { ...e, flujo: 'retencion', ret_instancia: 1, ret_motivo: motivo, ret_categoria: categoria });
+}
+function respuestaRetencion(s: Socio, e: Estado, l: Lectura, hoy: string, out: Out, der: Der): Salida | undefined {
+  const ofertas = ofertasDe(s.target);
+  const n = e.ret_instancia || 1;
+  const actual = ofertas[n - 1];
+  const fin = { ...e, flujo: null as Flujo, ret_instancia: undefined, ret_motivo: undefined, ret_categoria: undefined };
+  if (!actual) return derivarBaja(s, e.ret_motivo || '', e.ret_categoria || 'otro', hoy, ofertas, der);
+  if (l.afirma && !l.niega) {
+    const resumen = `RETENCIÓN ACEPTADA · ${s.nombre} · Socio ${s.nro_socio} · ${PLANES[s.plan].nombre} · Target ${TARGETS[s.target]}\nOferta ${n}: ${actual.descuento_pct}% x ${actual.meses} meses (cuota ${pesos(cuotaCon(s, actual))}) · Motivo de baja: ${e.ret_motivo || '-'}`;
+    return out(`¡Buenísimo, ${nombre(s)}! 🙌 Te aplicamos el *${actual.descuento_pct}% de descuento durante ${actual.meses} meses* a partir de tu próxima cuota. Queda registrado y seguís con nosotros 💙`,
+      fin, { tipo: 'retencion', resumen, datos: { socio: s.nro_socio, oferta: actual.id, motivo: e.ret_motivo, target: s.target } });
+  }
+  if (l.niega || l.intencion === 'baja') {
+    const sig = ofertas[n];
+    if (sig) return out(textoOferta(s, sig, n + 1), { ...e, ret_instancia: n + 1 });
+    return derivarBaja(s, e.ret_motivo || '', e.ret_categoria || 'otro', hoy, ofertas.slice(0, n), der);
+  }
+  if (l.intencion === 'respuesta' || l.intencion === 'otra') return out('¿Aceptás el descuento o preferís seguir con la baja?');
+  return undefined;
 }
 
 function excepcionDeuda(s: Socio, e: Estado, motivo: string, der: Der): Salida {

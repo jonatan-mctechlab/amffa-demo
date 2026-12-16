@@ -105,8 +105,10 @@ export const PRESTADORES: Prestador[] = [
 
 export type Movimiento = { fecha: string; concepto: string; debe: number; haber: number };
 export type Consumo = { fecha: string; practica: string; prestador: string; costo: number };
+export type Target = 'estandar' | 'rentable' | 'muy_rentable';
+export const TARGETS: Record<Target, string> = { estandar: 'Estándar', rentable: 'Rentable', muy_rentable: 'Muy rentable' };
 export type Socio = {
-  id: string; nombre: string; nro_socio: string; dni: string; plan: PlanId; zona: string;
+  id: string; nombre: string; nro_socio: string; dni: string; plan: PlanId; zona: string; target: Target;
   alta: string; cuotas_adeudadas: number; plan_pago_incumplido: boolean;
   movimientos: Movimiento[]; consumos: Consumo[];
 };
@@ -120,16 +122,16 @@ export const cuotas = (plan: PlanId, meses: string[], pagadas: number): Movimien
 export const MESES = ['2026-07', '2026-08', '2026-09', '2026-10', '2026-11', '2026-12'];
 
 export const SOCIOS: Socio[] = [
-  { id: 's1', nombre: 'María Gómez', nro_socio: '100245', dni: '30111222', plan: 'premium_plata', zona: 'La Plata', alta: '2021-03-01',
+  { id: 's1', nombre: 'María Gómez', nro_socio: '100245', dni: '30111222', plan: 'premium_plata', zona: 'La Plata', target: 'muy_rentable', alta: '2021-03-01',
     cuotas_adeudadas: 0, plan_pago_incumplido: false, movimientos: cuotas('premium_plata', MESES, 6),
     consumos: [
       { fecha: '2026-09-12', practica: 'Consulta con especialista', prestador: 'Instituto Médico Platense', costo: 24000 },
       { fecha: '2026-10-03', practica: 'Análisis de laboratorio', prestador: 'Instituto Médico Platense', costo: 32000 },
     ] },
-  { id: 's2', nombre: 'Jorge Pérez', nro_socio: '100877', dni: '27333444', plan: 'balance', zona: 'City Bell', alta: '2023-08-01',
+  { id: 's2', nombre: 'Jorge Pérez', nro_socio: '100877', dni: '27333444', plan: 'balance', zona: 'City Bell', target: 'estandar', alta: '2023-08-01',
     cuotas_adeudadas: 2, plan_pago_incumplido: false, movimientos: cuotas('balance', MESES, 4),
     consumos: [{ fecha: '2026-08-20', practica: 'Consulta clínica', prestador: 'Instituto Médico Platense', costo: 18000 }] },
-  { id: 's3', nombre: 'Laura Fernández', nro_socio: '099310', dni: '25555666', plan: 'premium_oro', zona: 'La Plata', alta: '2019-05-01',
+  { id: 's3', nombre: 'Laura Fernández', nro_socio: '099310', dni: '25555666', plan: 'premium_oro', zona: 'La Plata', target: 'rentable', alta: '2019-05-01',
     cuotas_adeudadas: 0, plan_pago_incumplido: false, movimientos: cuotas('premium_oro', MESES, 6),
     consumos: [
       { fecha: '2026-01-15', practica: 'Resonancia magnética', prestador: 'Instituto de Diagnóstico de La Plata', costo: 185000 },
@@ -141,7 +143,7 @@ export const SOCIOS: Socio[] = [
 
 // Padrón: fila editable de la base → socio completo. Deuda y cuenta corriente salen de cuotas_adeudadas;
 // los consumos de ejemplo se toman del socio de muestra con el mismo id.
-export type FilaPadron = { id: string; nombre: string; dni: string; nro_socio: string; plan: string; zona: string; alta: string; cuotas_adeudadas: number };
+export type FilaPadron = { id: string; nombre: string; dni: string; nro_socio: string; plan: string; zona: string; alta: string; cuotas_adeudadas: number; target?: string | null };
 export function socioDesdeFila(f: FilaPadron): Socio | null {
   if (!['balance', 'premium_plata', 'premium_oro'].includes(f.plan)) return null;
   const plan = f.plan as PlanId;
@@ -149,10 +151,23 @@ export function socioDesdeFila(f: FilaPadron): Socio | null {
   const muestra = SOCIOS.find((s) => s.id === f.id);
   return {
     id: f.id, nombre: String(f.nombre).trim(), dni: String(f.dni).replace(/\D/g, ''), nro_socio: String(f.nro_socio).trim(), plan,
-    zona: String(f.zona).trim(), alta: String(f.alta).slice(0, 10), cuotas_adeudadas: adeudadas, plan_pago_incumplido: false,
+    zona: String(f.zona).trim(), target: (f.target && f.target in TARGETS ? f.target : 'estandar') as Target, alta: String(f.alta).slice(0, 10), cuotas_adeudadas: adeudadas, plan_pago_incumplido: false,
     movimientos: cuotas(plan, MESES, MESES.length - adeudadas), consumos: muestra?.consumos || [],
   };
 }
+
+// Retención: ofertas escalonadas por target del socio (tabla amf_retencion). Tras la última, se deriva al agente.
+export type Oferta = { id: string; target: Target; instancia: number; descuento_pct: number; meses: number };
+export const RETENCION_BASE: Oferta[] = [
+  { id: 'muy_rentable_1', target: 'muy_rentable', instancia: 1, descuento_pct: 20, meses: 3 },
+  { id: 'muy_rentable_2', target: 'muy_rentable', instancia: 2, descuento_pct: 30, meses: 6 },
+  { id: 'rentable_1', target: 'rentable', instancia: 1, descuento_pct: 10, meses: 3 },
+  { id: 'rentable_2', target: 'rentable', instancia: 2, descuento_pct: 15, meses: 6 },
+];
+let RETENCION: Oferta[] = RETENCION_BASE;
+export const retencion = () => RETENCION;
+export const setRetencion = (o: Oferta[]) => { RETENCION = o; };
+export const ofertasDe = (t: Target) => RETENCION.filter((o) => o.target === t).sort((a, b) => a.instancia - b.instancia);
 
 // Cobranza: datos ficticios de cuenta destino.
 export const COBRANZA = { alias: 'amffa.cobranzas.demo', titular: 'Entidad de Salud (demo)', banco: 'Banco Demo' };

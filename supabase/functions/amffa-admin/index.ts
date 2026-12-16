@@ -3,14 +3,15 @@
 const ORIGENES = ['https://jonatan-mctechlab.github.io'];
 
 type Campo = { tipo: 'texto' | 'entero' | 'bool' | 'fecha'; requerido?: boolean; opciones?: string[]; max?: number };
-const TABLAS: Record<string, { tabla: string; campos: Record<string, Campo>; orden: string }> = {
+const TABLAS: Record<string, { tabla: string; campos: Record<string, Campo>; orden: string; soloLectura?: boolean }> = {
   socios: {
     tabla: 'amf_socios', orden: 'id',
     campos: {
       id: { tipo: 'texto', requerido: true, max: 40 }, nombre: { tipo: 'texto', requerido: true, max: 80 },
       dni: { tipo: 'texto', requerido: true, max: 12 }, nro_socio: { tipo: 'texto', requerido: true, max: 20 },
       plan: { tipo: 'texto', requerido: true, opciones: ['balance', 'premium_plata', 'premium_oro'] }, zona: { tipo: 'texto', requerido: true, max: 40 },
-      alta: { tipo: 'fecha', requerido: true }, cuotas_adeudadas: { tipo: 'entero' }, activo: { tipo: 'bool' },
+      alta: { tipo: 'fecha', requerido: true }, cuotas_adeudadas: { tipo: 'entero' },
+      target: { tipo: 'texto', requerido: true, opciones: ['estandar', 'rentable', 'muy_rentable'] }, activo: { tipo: 'bool' },
     },
   },
   practicas: {
@@ -21,6 +22,17 @@ const TABLAS: Record<string, { tabla: string; campos: Record<string, Campo>; ord
       planes: { tipo: 'texto', requerido: true, max: 40 }, cobertura_pct: { tipo: 'entero' }, copago: { tipo: 'entero' },
       valor_referencia: { tipo: 'entero' }, activa: { tipo: 'bool' },
     },
+  },
+  retencion: {
+    tabla: 'amf_retencion', orden: 'target,instancia',
+    campos: {
+      id: { tipo: 'texto', requerido: true, max: 40 }, target: { tipo: 'texto', requerido: true, opciones: ['rentable', 'muy_rentable', 'estandar'] },
+      instancia: { tipo: 'entero', requerido: true }, descuento_pct: { tipo: 'entero', requerido: true }, meses: { tipo: 'entero', requerido: true }, activo: { tipo: 'bool' },
+    },
+  },
+  casos: {
+    tabla: 'amf_casos', orden: 'creado.desc', soloLectura: true,
+    campos: { id: { tipo: 'entero' }, creado: { tipo: 'texto' }, socio: { tipo: 'texto' }, tipo: { tipo: 'texto' }, resumen: { tipo: 'texto' } },
   },
   conocimiento: {
     tabla: 'amf_conocimiento', orden: 'id',
@@ -91,8 +103,9 @@ Deno.serve(async (req) => {
   if (!t) return json(400, { error: 'Tabla desconocida' });
   try {
     if (b.accion === 'leer') {
-      return json(200, { filas: await db(`${t.tabla}?select=${Object.keys(t.campos).join(',')}&order=${t.orden}`) });
+      return json(200, { filas: await db(`${t.tabla}?select=${Object.keys(t.campos).join(',')}&order=${t.orden}&limit=200`) });
     }
+    if (t.soloLectura) return json(400, { error: 'Esta solapa es de solo lectura' });
     if (b.accion === 'guardar') {
       const fila = limpiar(t.campos, b.fila);
       if (typeof fila === 'string') return json(400, { error: fila });
