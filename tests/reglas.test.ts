@@ -95,3 +95,13 @@ Deno.test('audio: muestra la transcripción antes de responder', () => {
   assertMatch(r.respuesta, /Te escuché/);
   assertMatch(r.respuesta, /Cuenta corriente/);
 });
+
+Deno.test('orden distinta a la práctica consultada: autoriza y avisa', () => {
+  const c = turno(conBienvenida(), { intencion: 'cobertura', practica: 'Resonancia magnética', zona: 'Caballito' }, HOY);
+  const orden = { legible: true, socio_nombre: 'María Gómez', dni: '30111222', medico: 'Dr. Prueba', matricula: '12345', fecha_emision: '2026-12-10', practica: 'Ecografía abdominal' };
+  const r = turno(c.estado, { intencion: 'autorizacion', imagen_tipo: 'orden', orden }, HOY);
+  assert(r.respuesta.includes('Autorizada'));
+  assert(r.respuesta.includes('antes me consultaste por *Resonancia'));
+  const sinConsulta = turno(conBienvenida(), { intencion: 'autorizacion', imagen_tipo: 'orden', orden }, HOY);
+  assert(!sinConsulta.respuesta.includes('antes me consultaste'));
+});

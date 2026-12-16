@@ -163,7 +163,11 @@ function comprobante(s: Socio, e: Estado, l: Lectura, hoy: string, out: Out, der
 function ordenMedica(s: Socio, e: Estado, l: Lectura, hoy: string, out: Out, der: Der): Salida {
   const o = l.orden || {};
   const d = decidirOrden(s, o, hoy);
-  const leido = o.practica ? `📄 _Leí tu orden:_ ${o.practica}${o.medico ? ' · ' + o.medico : ''}${o.fecha_emision ? ' · emitida ' + fechaAR(o.fecha_emision) : ''}` : '📄 Recibí la orden.';
+  const consultada = findPractica(e.practica);
+  const dePractica = d.tipo === 'autorizada' || d.tipo === 'derivar' ? d.practica : undefined;
+  const distinta = consultada && dePractica && dePractica.id !== consultada.id;
+  const aviso = distinta ? `\n\n⚠️ Ojo: antes me consultaste por *${consultada!.nombre}*, pero esta orden es de *${dePractica!.nombre}*. Si también necesitás ${consultada!.nombre.toLowerCase()}, mandame esa orden.` : '';
+  const leido = (o.practica ? `📄 _Leí tu orden:_ ${o.practica}${o.medico ? ' · ' + o.medico : ''}${o.fecha_emision ? ' · emitida ' + fechaAR(o.fecha_emision) : ''}` : '📄 Recibí la orden.') + aviso;
   if (d.tipo === 'faltan') return out(`${leido}\n\nPara avanzar me falta ${d.faltan.join(', ')}. ¿Me la mandás?`, { ...e, flujo: 'orden' });
   if (d.tipo === 'rechazo') return out(`${leido}\n\nNo la puedo autorizar: ${d.motivo}. Si querés, te paso con Autorizaciones para revisarlo.`, { ...e, flujo: null });
   if (d.tipo === 'autorizada') {
