@@ -1,8 +1,8 @@
 /* AMF-PROCESAR-TURNO · Demo Atención al Socio
  * Una llamada HTTP por mensaje. Deja amf_respuesta, amf_salida, amf_nota y amf_prioridad.
- * NO envía result.text: la caja de Botmaker que sigue muestra ${amf_respuesta}.
+ * La caja de Botmaker que sigue muestra ${amf_respuesta}.
  * Variables a crear a mano en Botmaker: amf_respuesta, amf_salida, amf_nota, amf_prioridad, amf_ultimo_id.
- * El token viaja como Secret de Botmaker (bmSecret) en el header X-AMF-Integration.
+ * La credencial viaja como Secret de Botmaker (bmSecret) en el header X-AMF-Integration.
  */
 const CONFIG = {
   url: 'https://bfflzbhrtaqenofharyt.supabase.co/functions/v1/amffa-bot',
