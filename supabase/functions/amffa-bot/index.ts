@@ -25,7 +25,8 @@ async function db(path: string, init: RequestInit = {}) {
     ...init, headers: { apikey: key, Authorization: `Bearer ${key}`, 'Content-Type': 'application/json', Prefer: 'return=representation', ...(init.headers || {}) },
   });
   if (!r.ok) throw new Error(`DB_${r.status}: ${(await r.text()).slice(0, 200)}`);
-  return r.status === 204 ? null : r.json();
+  const texto = await r.text();
+  return texto ? JSON.parse(texto) : null;
 }
 
 type Sesion = { contact_ref: string; estado: Estado; ultimo_id: string | null; ultima_respuesta: Salida | null };
