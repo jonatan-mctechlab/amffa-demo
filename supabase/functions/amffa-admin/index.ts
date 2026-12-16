@@ -121,7 +121,7 @@ async function avisoDeuda(id: string): Promise<{ status: number; body: Record<st
     return { status: 400, body: { error: 'Pasaron más de 24 h desde el último mensaje de ese número: en producción iría una plantilla aprobada. Mandale un "Hola" y reintentá' } };
   }
   const contacto = candidatos[refs.indexOf(s.contact_ref)];
-  const token = Deno.env.get('AMF_BOTMAKER_TOKEN') || '';
+  const token = (Deno.env.get('AMF_BOTMAKER_TOKEN') || '').trim().replace(/^["']|["']$/g, '');
   if (!token) return { status: 500, body: { error: 'Falta el token de Botmaker' } };
   const texto = textoAvisoDeuda(socio, d);
   const r = await fetch('https://api.botmaker.com/v2.0/chats-actions/send-messages', {
@@ -131,7 +131,7 @@ async function avisoDeuda(id: string): Promise<{ status: number; body: Record<st
   });
   const detalle = (await r.text()).slice(0, 300);
   if (r.status !== 200 && r.status !== 202) {
-    console.log('AMF ADMIN AVISO', r.status, detalle);
+    console.log('AMF ADMIN AVISO', r.status, `token_len=${token.length} canal=${s.bm_channel}`, detalle);
     return { status: 502, body: { error: `Botmaker no aceptó el envío (${r.status})` } };
   }
   // La conversación queda como del socio avisado, esperando que elija cómo pagar.

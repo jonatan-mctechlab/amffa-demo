@@ -118,7 +118,7 @@ export async function descargar(att: { type: string; url: string }): Promise<Med
   const signal = AbortSignal.timeout(6000);
   let target = url;
   if (url.hostname === 'storage.googleapis.com' && url.pathname.startsWith('/secured-cdn/')) {
-    const token = Deno.env.get('AMF_BOTMAKER_TOKEN');
+    const token = (Deno.env.get('AMF_BOTMAKER_TOKEN') || '').trim().replace(/^["']|["']$/g, '');
     if (!token) return 'TOKEN_FALTANTE';
     const signer = new URL(SIGNER);
     signer.searchParams.set('file-url', url.href); signer.searchParams.set('expire-minutes', '2');
