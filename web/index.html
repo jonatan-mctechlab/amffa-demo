@@ -26,6 +26,8 @@ header{padding:22px 0 0}
 .marcas{display:flex;align-items:center;gap:14px;justify-content:flex-end;margin-bottom:10px}
 .marcas .by{font-size:12px;color:var(--mut)}
 .marcas .mc{height:40px;width:auto}
+.marcas .ats{height:42px;width:auto}
+@media(max-width:600px){.marcas .by{display:none}.marcas .ats{height:26px}.marcas .mc{height:32px}}
 .top{display:flex;flex-wrap:wrap;gap:16px;align-items:flex-end;justify-content:space-between}
 .kick{display:inline-flex;gap:8px;align-items:center;font-size:13px;color:var(--acc);font-weight:600}
 .kick i{width:8px;height:8px;border-radius:50%;background:var(--acc);box-shadow:0 0 12px var(--acc)}
@@ -48,7 +50,7 @@ nav button[aria-selected=true] span{background:rgba(4,19,13,.2);color:#04130d}
       <text x="60" y="36" text-anchor="middle" font-family="Space Grotesk,Inter,sans-serif" font-weight="700" font-size="28" fill="#e8edf3" letter-spacing="1">MC</text>
       <text x="60" y="61" text-anchor="middle" font-family="Inter,sans-serif" font-weight="600" font-size="10.5" fill="#8b97a7" letter-spacing="2.4">TECH LAB</text>
     </svg>
-    <span id="ats-slot"></span>
+    <img class="ats" src="ats-logo.png" alt="Automation Tech Studio">
   </div>
   <div class="top">
     <div>
