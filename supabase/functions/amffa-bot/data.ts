@@ -16,6 +16,8 @@ export type Practica = {
   id: string; nombre: string; sinonimos: string[]; valor_referencia: number;
   autorizacion_automatica: boolean; // se puede autorizar por reglas si cumple todo
   cobertura: Record<PlanId, Cobertura>;
+  vigencia_dias?: number; // vigencia de la orden; si falta, VIGENCIA_ORDEN_DIAS
+  regla_tabla?: boolean; // la regla viene de la tabla amf_practicas (sin tope por monto)
 };
 
 const c = (cubre: boolean, porcentaje: number, copago: number, autorizacion: boolean, tope_anual?: number): Cobertura =>
@@ -53,6 +55,34 @@ export const PRACTICAS: Practica[] = [
     valor_referencia: 22000, autorizacion_automatica: true,
     cobertura: { base: c(false, 0, 0, false), integral: c(true, 100, 0, false), superior: c(true, 100, 0, false) } },
 ];
+
+// Catálogo vigente: las prácticas de código, pisadas por las filas de la tabla amf_practicas.
+let CATALOGO: Practica[] = PRACTICAS;
+export const catalogo = () => CATALOGO;
+export const setCatalogo = (p: Practica[]) => { CATALOGO = p.length ? p : PRACTICAS; };
+
+export type FilaPractica = {
+  id: string; nombre: string; sinonimos: string | null; autorizacion: string; vigencia_orden_dias: number;
+  planes: string; cobertura_pct: number; copago: number; valor_referencia: number; activa: boolean;
+};
+export function practicaDesdeFila(f: FilaPractica): Practica | null {
+  const nombre = String(f.nombre || '').trim();
+  if (!f.id || !nombre) return null;
+  const planes = String(f.planes || '').toLowerCase();
+  const pct = Math.max(0, Math.min(100, Number(f.cobertura_pct) || 0));
+  const cob = (plan: PlanId) => c(planes.includes(plan), pct, Math.max(0, Number(f.copago) || 0), true);
+  return {
+    id: f.id, nombre, sinonimos: String(f.sinonimos || '').split(',').map((x) => x.trim()).filter(Boolean),
+    valor_referencia: Math.max(0, Number(f.valor_referencia) || 0), autorizacion_automatica: f.autorizacion === 'automatica',
+    cobertura: { base: cob('base'), integral: cob('integral'), superior: cob('superior') },
+    vigencia_dias: Math.max(1, Number(f.vigencia_orden_dias) || VIGENCIA_ORDEN_DIAS), regla_tabla: true,
+  };
+}
+export function armarCatalogo(filas: FilaPractica[]): Practica[] {
+  const ids = new Set(filas.map((f) => f.id));
+  const tabla = filas.filter((f) => f.activa).map(practicaDesdeFila).filter((p): p is Practica => !!p);
+  return [...PRACTICAS.filter((p) => !ids.has(p.id)), ...tabla];
+}
 
 // Topes de monto para autorizar automáticamente según plan (valor de referencia de la práctica).
 export const TOPE_AUTORIZACION_AUTOMATICA: Record<PlanId, number> = { base: 120000, integral: 200000, superior: 260000 };

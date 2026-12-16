@@ -1,6 +1,6 @@
 // Reglas determinísticas: la IA nunca decide cobertura, montos ni autorizaciones.
 import {
-  COBRANZA, MAX_CUOTAS_PLAN, MAX_DEUDA_AUTOGESTION, PLANES, PRACTICAS, PRESTADORES, RECARGO_MORA,
+  catalogo, COBRANZA, MAX_CUOTAS_PLAN, MAX_DEUDA_AUTOGESTION, PLANES, PRESTADORES, RECARGO_MORA,
   TOPE_AUTORIZACION_AUTOMATICA, VIGENCIA_ORDEN_DIAS, ZONAS, type Practica, type Prestador, type Socio,
 } from './data.ts';
 
@@ -14,10 +14,10 @@ const dias = (a: string, b: string) => Math.round((Date.parse(b) - Date.parse(a)
 export function findPractica(text: string | undefined): Practica | undefined {
   const t = ' ' + norm(text || '') + ' ';
   if (!t.trim()) return undefined;
-  const byId = PRACTICAS.find((p) => norm(p.nombre) === t.trim() || p.id === t.trim());
+  const byId = catalogo().find((p) => norm(p.nombre) === t.trim() || p.id === t.trim());
   if (byId) return byId;
   let best: { p: Practica; len: number } | undefined;
-  for (const p of PRACTICAS) for (const s of [p.nombre, ...p.sinonimos]) {
+  for (const p of catalogo()) for (const s of [p.nombre, ...p.sinonimos]) {
     const k = norm(s);
     if (k && t.includes(' ' + k)) {
       if (!best || k.length > best.len) best = { p, len: k.length };
@@ -166,14 +166,15 @@ export function decidirOrden(socio: Socio, o: Orden, hoy: string): DecisionOrden
   if (!idOk) return { tipo: 'derivar', practica, motivo: 'Los datos del paciente en la orden no coinciden con el socio' };
   if (o.fecha_emision && /^\d{4}-\d{2}-\d{2}$/.test(o.fecha_emision)) {
     const edad = dias(o.fecha_emision, hoy);
-    if (edad > VIGENCIA_ORDEN_DIAS) return { tipo: 'rechazo', motivo: `la orden venció (tiene ${edad} días y la vigencia es de ${VIGENCIA_ORDEN_DIAS})` };
+    const vigencia = practica?.vigencia_dias ?? VIGENCIA_ORDEN_DIAS;
+    if (edad > vigencia) return { tipo: 'rechazo', motivo: `la orden venció (tiene ${edad} días y la vigencia${practica ? ' para ' + practica.nombre : ''} es de ${vigencia})` };
     if (edad < -1) return { tipo: 'derivar', practica, motivo: 'Fecha de emisión futura' };
   }
   if (!practica) return { tipo: 'derivar', motivo: `Práctica no reconocida: ${o.practica}` };
   const cob = practica.cobertura[socio.plan];
   if (!cob.cubre) return { tipo: 'rechazo', motivo: `tu ${PLANES[socio.plan].nombre} no cubre ${practica.nombre}` };
   if (!practica.autorizacion_automatica) return { tipo: 'derivar', practica, motivo: `${practica.nombre} requiere auditoría médica` };
-  if (practica.valor_referencia > TOPE_AUTORIZACION_AUTOMATICA[socio.plan]) {
+  if (!practica.regla_tabla && practica.valor_referencia > TOPE_AUTORIZACION_AUTOMATICA[socio.plan]) {
     return { tipo: 'derivar', practica, motivo: `Monto ${pesos(practica.valor_referencia)} supera el tope automático del plan` };
   }
   const numero = 'AUT-' + hoy.replace(/-/g, '').slice(2) + '-' + socio.nro_socio.slice(-3) + practica.id.slice(0, 2).toUpperCase();

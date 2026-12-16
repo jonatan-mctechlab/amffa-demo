@@ -2,7 +2,7 @@
 // Botmaker es sólo el transporte: manda el mensaje y muestra la respuesta.
 import { descargar, leer, systemPrompt, type Lectura, type Media } from './ai.ts';
 import { comando, estadoInicial, identidad, socioDe, turno, type Estado, type Salida } from './brain.ts';
-import { PLANES, socioDesdeFila, type FilaPadron, type Socio } from './data.ts';
+import { armarCatalogo, PLANES, setCatalogo, socioDesdeFila, type FilaPadron, type FilaPractica, type Socio } from './data.ts';
 import { hoyAR } from './rules.ts';
 
 const json = (status: number, body: unknown) =>
@@ -34,6 +34,12 @@ async function cargarPadron(): Promise<Socio[]> {
   return filas.map(socioDesdeFila).filter((s): s is Socio => !!s);
 }
 
+// Reglas de autorización editables (tabla amf_practicas): se leen en cada mensaje.
+async function cargarPracticas() {
+  const filas: FilaPractica[] = await db('amf_practicas?select=id,nombre,sinonimos,autorizacion,vigencia_orden_dias,planes,cobertura_pct,copago,valor_referencia,activa') || [];
+  setCatalogo(armarCatalogo(filas));
+}
+
 type Sesion = { contact_ref: string; estado: Estado; ultimo_id: string | null; ultima_respuesta: Salida | null };
 
 async function cargar(ref: string): Promise<Sesion> {
@@ -62,7 +68,7 @@ export async function atender(body: any, deps = { leer, descargar, now: () => ne
 
   const texto = String(body.text || '').slice(0, 2000);
   const hoy = hoyAR(deps.now());
-  const padron = await cargarPadron();
+  const [padron] = await Promise.all([cargarPadron(), cargarPracticas()]);
   const id = identidad(texto, sesion.estado, padron);
   if (id.salida) {
     await guardar({ contact_ref: ref, estado: id.estado, ultimo_id: body.message_id || null, ultima_respuesta: id.salida });

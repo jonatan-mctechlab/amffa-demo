@@ -1,5 +1,5 @@
 // IA: entiende el mensaje (texto, audio o foto) y extrae datos. No decide coberturas, montos ni autorizaciones.
-import { FAQ, PRACTICAS, ZONAS } from './data.ts';
+import { catalogo, FAQ, ZONAS } from './data.ts';
 
 export type Media = { kind: 'image' | 'audio'; mimeType: string; data: string };
 export type Lectura = {
@@ -39,7 +39,7 @@ Socio: ${ctx.socio}, ${ctx.plan}, zona ${ctx.zona}. Lo que el asistente le pregu
 Tu trabajo es SOLO interpretar y extraer datos en JSON. Nunca inventes coberturas, montos, prestadores ni autorizaciones.
 - Si hay audio: transcribilo literal en "transcripcion" y analizá lo que dice.
 - Si hay imagen: clasificala en "imagen_tipo". Orden médica → completá "orden" con lo que se lea (fecha_emision en AAAA-MM-DD; legible=false si no se puede leer). Comprobante de transferencia → completá "comprobante" (monto como número, fecha AAAA-MM-DD, destino = alias/CBU/titular destino).
-- "practica": usá el nombre más parecido de esta lista: ${PRACTICAS.map((p) => p.nombre).join(' | ')}.
+- "practica": usá el nombre más parecido de esta lista: ${catalogo().map((p) => p.nombre).join(' | ')}.
 - "zona": una de ${ZONAS.join(', ')} si la menciona (barrio o localidad).
 - Baja: si quiere darse de baja o irse, intencion=baja; si explica por qué, completá motivo_baja (sus palabras, breve) y motivo_categoria.
 - Deuda: si elige pagar hoy/todo → opcion_pago=pago_hoy; cuotas/plan → plan_pago.

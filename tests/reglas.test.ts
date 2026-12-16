@@ -3,7 +3,7 @@ const assertEquals = (a: unknown, b: unknown) => { if (JSON.stringify(a) !== JSO
 const assertMatch = (s: string, r: RegExp) => { if (!r.test(s)) throw new Error(`no coincide ${r}: ${s}`); };
 import { comando, estadoInicial, identidad, turno, type Estado } from '../supabase/functions/amffa-bot/brain.ts';
 import { cobertura, decidirOrden, deuda, findPractica, prestadores, validarComprobante } from '../supabase/functions/amffa-bot/rules.ts';
-import { SOCIOS, socioDesdeFila } from '../supabase/functions/amffa-bot/data.ts';
+import { armarCatalogo, setCatalogo, SOCIOS, socioDesdeFila, PRACTICAS } from '../supabase/functions/amffa-bot/data.ts';
 
 const HOY = '2026-12-16';
 const [maria, jorge, laura] = SOCIOS;
@@ -122,4 +122,22 @@ Deno.test('orden distinta a la práctica consultada: autoriza y avisa', () => {
   assert(r.respuesta.includes('antes me consultaste por *Resonancia'));
   const sinConsulta = turno(conBienvenida(), { intencion: 'autorizacion', imagen_tipo: 'orden', orden }, HOY);
   assert(!sinConsulta.respuesta.includes('antes me consultaste'));
+});
+
+Deno.test('autorizaciones desde la tabla: automática, auditoría, vigencia y plan', () => {
+  const fila = (id: string, nombre: string, autorizacion: string, vigencia_orden_dias: number, planes = 'base,integral,superior') =>
+    ({ id, nombre, sinonimos: '', autorizacion, vigencia_orden_dias, planes, cobertura_pct: 90, copago: 0, valor_referencia: 2400000, activa: true });
+  try {
+    const orden = { legible: true, socio_nombre: 'María Gómez', dni: '30111222', medico: 'Dr. Prueba', fecha_emision: '2026-12-10' };
+    setCatalogo(armarCatalogo([fila('ecografia', 'Ecografía', 'automatica', 30), fila('cirugia_programada', 'Cirugía programada', 'automatica', 15)]));
+    assertEquals(decidirOrden(maria, { ...orden, practica: 'Cirugía programada' }, HOY).tipo, 'autorizada'); // la tabla manda, sin tope
+    setCatalogo(armarCatalogo([fila('ecografia', 'Ecografía', 'auditoria', 30)]));
+    assertEquals(decidirOrden(maria, { ...orden, practica: 'Ecografía abdominal' }, HOY).tipo, 'derivar');
+    setCatalogo(armarCatalogo([fila('ecografia', 'Ecografía', 'automatica', 3)]));
+    const v = decidirOrden(maria, { ...orden, practica: 'Ecografía' }, HOY);
+    assertEquals(v.tipo, 'rechazo');
+    assertMatch((v as { motivo: string }).motivo, /vigencia para Ecografía es de 3/);
+    setCatalogo(armarCatalogo([fila('ecografia', 'Ecografía', 'automatica', 30, 'superior')]));
+    assertEquals(decidirOrden(maria, { ...orden, practica: 'Ecografía' }, HOY).tipo, 'rechazo');
+  } finally { setCatalogo(PRACTICAS); }
 });
