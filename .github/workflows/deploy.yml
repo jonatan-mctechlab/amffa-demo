@@ -27,4 +27,4 @@ jobs:
       - uses: supabase/setup-cli@v1
         with: { version: latest }
       # Sin verificación de JWT: el acceso se controla con X-AMF-Integration.
-      - run: supabase functions deploy amffa-bot --project-ref "$PROJECT_REF" --no-verify-jwt
+      - run: supabase functions deploy amffa-bot --project-ref "$PROJECT_REF" --no-verify-jwt --yes
