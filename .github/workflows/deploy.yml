@@ -24,8 +24,10 @@ jobs:
       PROJECT_REF: bfflzbhrtaqenofharyt
     steps:
       - uses: actions/checkout@v4
-      - uses: supabase/setup-cli@v1
-        with: { version: latest }
+      - uses: actions/setup-node@v4
+        with: { node-version: 20 }
+      # El CLI se instala desde npm (evita el límite de la API de GitHub de setup-cli).
+      - run: npm i -g supabase@2
       # Sin verificación de JWT: el acceso se controla con X-AMF-Integration (bot) y X-AMF-Admin (panel).
       - run: supabase functions deploy amffa-bot --project-ref "$PROJECT_REF" --no-verify-jwt --yes
       - run: supabase functions deploy amffa-admin --project-ref "$PROJECT_REF" --no-verify-jwt --yes
