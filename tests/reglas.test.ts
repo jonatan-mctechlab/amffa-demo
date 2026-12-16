@@ -141,3 +141,14 @@ Deno.test('autorizaciones desde la tabla: automática, auditoría, vigencia y pl
     assertEquals(decidirOrden(maria, { ...orden, practica: 'Ecografía' }, HOY).tipo, 'rechazo');
   } finally { setCatalogo(PRACTICAS); }
 });
+
+Deno.test('base de conocimiento: responde el texto de la tabla y rechaza lo ajeno', async () => {
+  const { setConocimiento, CONOCIMIENTO_BASE } = await import('../supabase/functions/amffa-bot/data.ts');
+  try {
+    setConocimiento([{ id: 'horarios', tema: 'Horario', palabras_clave: 'horario', respuesta: 'Atendemos de 9 a 17 hs.' }]);
+    assertMatch(turno(conBienvenida(), { intencion: 'faq', tema_id: 'horarios' }, HOY).respuesta, /de 9 a 17 hs/);
+    assertMatch(turno(conBienvenida(), { intencion: 'faq', tema_id: 'inexistente' }, HOY).respuesta, /no lo puedo resolver/);
+    assertMatch(turno(conBienvenida(), { intencion: 'cobertura', fuera_de_alcance: true }, HOY).respuesta, /no lo puedo resolver/);
+    assertMatch(turno(conBienvenida(), { intencion: 'otra' }, HOY).respuesta, /no lo puedo resolver/);
+  } finally { setConocimiento(CONOCIMIENTO_BASE); }
+});

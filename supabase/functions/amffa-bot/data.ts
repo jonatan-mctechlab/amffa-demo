@@ -172,8 +172,16 @@ export const RECARGO_MORA = 0.05; // por cuota atrasada; se bonifica si paga en 
 export const MAX_CUOTAS_PLAN = 3; // plan de pago sin interés hasta 3 cuotas
 export const MAX_DEUDA_AUTOGESTION = 3; // más cuotas adeudadas → excepción, va a Tesorería
 
-export const FAQ = `Horario de atención administrativa: lunes a viernes de 8 a 18.
-Credencial digital: se descarga desde la app de socios o se pide por este WhatsApp.
-Reintegros: se presentan con factura a nombre del socio dentro de los 60 días; se acreditan en 15 días hábiles.
-Urgencias y emergencias: llamar al 0800-DEMO-111 (24 h).
-Cartilla completa: en la web de la entidad, sección Cartilla.`;
+// Base de conocimiento: las únicas respuestas informativas que puede dar el bot (tabla amf_conocimiento).
+export type Conocimiento = { id: string; tema: string; palabras_clave: string; respuesta: string };
+export const CONOCIMIENTO_BASE: Conocimiento[] = [
+  { id: 'horarios', tema: 'Horario de atención', palabras_clave: 'horario, atienden, abierto, oficina', respuesta: 'Nuestro horario de atención administrativa es de lunes a viernes de 8 a 18 hs.' },
+  { id: 'credencial', tema: 'Credencial digital', palabras_clave: 'credencial, carnet, tarjeta', respuesta: 'La credencial digital se descarga desde la app de socios. Si la necesitás ahora, escribí *humano* y te la enviamos por acá.' },
+  { id: 'reintegros', tema: 'Reintegros', palabras_clave: 'reintegro, reembolso, devolución, factura', respuesta: 'Los reintegros se presentan con factura a nombre del socio dentro de los 60 días de la prestación y se acreditan en 15 días hábiles.' },
+  { id: 'urgencias', tema: 'Urgencias y emergencias', palabras_clave: 'urgencia, emergencia, ambulancia, guardia', respuesta: 'Para urgencias y emergencias llamá al 0800-DEMO-111, disponible las 24 hs.' },
+  { id: 'planes', tema: 'Planes que ofrecemos', palabras_clave: 'planes, contratar, otras prepagas, competencia', respuesta: 'Ofrecemos tres planes propios: *Base*, *Integral* y *Superior*. No comercializamos planes de otras prepagas ni obras sociales.' },
+  { id: 'medios_pago', tema: 'Medios de pago', palabras_clave: 'pagar, pago, débito, transferencia, tarjeta', respuesta: 'Podés pagar la cuota por transferencia al alias *amffa.cobranzas.demo*, con débito automático o en cualquier sucursal.' },
+];
+let CONOCIMIENTO: Conocimiento[] = CONOCIMIENTO_BASE;
+export const conocimiento = () => CONOCIMIENTO;
+export const setConocimiento = (k: Conocimiento[]) => { CONOCIMIENTO = k; };

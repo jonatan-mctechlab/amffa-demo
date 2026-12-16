@@ -1,5 +1,5 @@
 // Lógica de cada turno. Pura: recibe estado + lectura de la IA y devuelve respuesta, estado y caso.
-import { PLANES, SOCIOS, type Socio } from './data.ts';
+import { conocimiento, PLANES, SOCIOS, type Socio } from './data.ts';
 import type { Lectura } from './ai.ts';
 import {
   cobertura, decidirOrden, deuda, fechaAR, findPractica, findZona, pesos, resumenRetencion,
@@ -33,6 +33,13 @@ Te puedo ayudar con:
 • Tu cuenta corriente y pagos
 También podés mandarme un *audio* 🎙️. ¿En qué te ayudo?`;
 }
+
+export const FUERA_DE_ALCANCE = `Eso no lo puedo resolver por este canal 🙏 Te puedo ayudar con:
+• Coberturas y prestadores de tu plan
+• Autorizaciones de órdenes médicas
+• Tu cuenta corriente y pagos
+• Consultas generales (horarios, credencial, reintegros, urgencias)
+Si preferís, escribí *humano* y te paso con una persona.`;
 
 // Identidad: nadie pasa sin un DNI que esté en el padrón. Se vuelve a chequear en cada mensaje,
 // así que si el padrón cambia en vivo la sesión se cierra.
@@ -101,7 +108,10 @@ export function turno(e0: Estado, l: Lectura, hoy: string, padron: Socio[] = SOC
     return consultaCobertura(s, e, l, out);
   }
 
-  // 3) Intenciones nuevas.
+  // 3) Fuera de lo que la entidad define: respuesta fija, nunca texto libre.
+  if (l.fuera_de_alcance) return out(FUERA_DE_ALCANCE);
+
+  // 4) Intenciones nuevas.
   switch (l.intencion) {
     case 'cobertura': case 'prestadores': return consultaCobertura(s, e, l, out);
     case 'autorizacion': return out('Dale 📋 Mandame una *foto de la orden médica* (que se vea completa: tus datos, la práctica, la fecha y la firma del médico) y la gestiono ahora.', { ...e, flujo: 'orden' });
@@ -123,7 +133,9 @@ export function turno(e0: Estado, l: Lectura, hoy: string, padron: Socio[] = SOC
   }
   if (e.flujo === 'deuda_opcion') return out('¿Preferís *pagar hoy* (te bonificamos el recargo) o un *plan de cuotas* sin interés?');
   if (!e0.bienvenida || l.intencion === 'saludo') return out(bienvenida(s));
-  return out((l.respuesta_libre?.trim() || 'Te puedo ayudar con coberturas, prestadores, autorizaciones, tu cuenta corriente o pagos.') + '\n\n¿En qué más te ayudo?');
+  const tema = conocimiento().find((k) => k.id === l.tema_id);
+  if (tema) return out(`${tema.respuesta}\n\n¿En qué más te ayudo?`);
+  return out(FUERA_DE_ALCANCE);
 }
 
 type Out = (r: string, e?: Estado, c?: Caso) => Salida;

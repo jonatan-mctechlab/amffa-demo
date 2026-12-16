@@ -1,5 +1,5 @@
 // IA: entiende el mensaje (texto, audio o foto) y extrae datos. No decide coberturas, montos ni autorizaciones.
-import { catalogo, FAQ, ZONAS } from './data.ts';
+import { catalogo, conocimiento, ZONAS } from './data.ts';
 
 export type Media = { kind: 'image' | 'audio'; mimeType: string; data: string };
 export type Lectura = {
@@ -13,7 +13,7 @@ export type Lectura = {
   imagen_tipo?: 'orden' | 'comprobante' | 'otra' | 'ninguna';
   orden?: { legible?: boolean; socio_nombre?: string; dni?: string; nro_socio?: string; practica?: string; fecha_emision?: string; medico?: string; matricula?: string; diagnostico?: string };
   comprobante?: { monto?: number; fecha?: string; destino?: string; operacion?: string };
-  respuesta_libre?: string;
+  tema_id?: string; fuera_de_alcance?: boolean;
 };
 
 const s = { type: 'string' };
@@ -28,7 +28,7 @@ const SCHEMA = {
     imagen_tipo: { type: 'string', enum: ['orden', 'comprobante', 'otra', 'ninguna'] },
     orden: { type: 'object', properties: { legible: { type: 'boolean' }, socio_nombre: s, dni: s, nro_socio: s, practica: s, fecha_emision: s, medico: s, matricula: s, diagnostico: s } },
     comprobante: { type: 'object', properties: { monto: { type: 'number' }, fecha: s, destino: s, operacion: s } },
-    respuesta_libre: s,
+    tema_id: s, fuera_de_alcance: { type: 'boolean' },
   },
   required: ['intencion'],
 };
@@ -44,8 +44,10 @@ Tu trabajo es SOLO interpretar y extraer datos en JSON. Nunca inventes cobertura
 - Baja: si quiere darse de baja o irse, intencion=baja; si explica por qué, completá motivo_baja (sus palabras, breve) y motivo_categoria.
 - Deuda: si elige pagar hoy/todo → opcion_pago=pago_hoy; cuotas/plan → plan_pago.
 - Si responde a lo que el asistente esperaba (un sí/no, una zona, un motivo), intencion=respuesta y completá afirma/niega y los campos.
-- "respuesta_libre": sólo para saludo, faq u otra. Máximo 2 oraciones, cordial, en español rioplatense, sin inventar datos. Para faq usá SOLO esta información:
-${FAQ}`;
+- Nunca redactes respuestas: el asistente sólo envía textos aprobados.
+- Base de conocimiento (temas permitidos). Si pregunta algo de estos temas, intencion=faq y "tema_id" = el id exacto:
+${conocimiento().map((k) => `  ${k.id}: ${k.tema} (${k.palabras_clave})`).join('\n') || '  (vacía)'}
+- "fuera_de_alcance"=true si pide algo que no es una consulta de salud de su plan ni está en la base de conocimiento: planes o servicios de otras empresas, productos o temas ajenos (ej.: comprar una pelota, el clima, política). En ese caso intencion=otra.`;
 }
 
 const PRIMARY = () => Deno.env.get('AMF_GEMINI_MODEL') || 'gemini-3.5-flash';

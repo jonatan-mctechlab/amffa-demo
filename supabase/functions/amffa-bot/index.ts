@@ -2,7 +2,7 @@
 // Botmaker es sólo el transporte: manda el mensaje y muestra la respuesta.
 import { descargar, leer, systemPrompt, type Lectura, type Media } from './ai.ts';
 import { comando, estadoInicial, identidad, socioDe, turno, type Estado, type Salida } from './brain.ts';
-import { armarCatalogo, PLANES, setCatalogo, socioDesdeFila, type FilaPadron, type FilaPractica, type Socio } from './data.ts';
+import { armarCatalogo, PLANES, setCatalogo, setConocimiento, type Conocimiento, socioDesdeFila, type FilaPadron, type FilaPractica, type Socio } from './data.ts';
 import { hoyAR } from './rules.ts';
 
 const json = (status: number, body: unknown) =>
@@ -40,6 +40,12 @@ async function cargarPracticas() {
   setCatalogo(armarCatalogo(filas));
 }
 
+// Base de conocimiento editable (tabla amf_conocimiento): se lee en cada mensaje.
+async function cargarConocimiento() {
+  const filas: (Conocimiento & { activo: boolean })[] = await db('amf_conocimiento?select=id,tema,palabras_clave,respuesta,activo&order=id') || [];
+  setConocimiento(filas.filter((f) => f.activo && f.respuesta?.trim()).map(({ id, tema, palabras_clave, respuesta }) => ({ id, tema, palabras_clave: palabras_clave || '', respuesta: respuesta.trim() })));
+}
+
 type Sesion = { contact_ref: string; estado: Estado; ultimo_id: string | null; ultima_respuesta: Salida | null };
 
 async function cargar(ref: string): Promise<Sesion> {
@@ -68,7 +74,7 @@ export async function atender(body: any, deps = { leer, descargar, now: () => ne
 
   const texto = String(body.text || '').slice(0, 2000);
   const hoy = hoyAR(deps.now());
-  const [padron] = await Promise.all([cargarPadron(), cargarPracticas()]);
+  const [padron] = await Promise.all([cargarPadron(), cargarPracticas(), cargarConocimiento()]);
   const id = identidad(texto, sesion.estado, padron);
   if (id.salida) {
     await guardar({ contact_ref: ref, estado: id.estado, ultimo_id: body.message_id || null, ultima_respuesta: id.salida });
@@ -87,14 +93,15 @@ export async function atender(body: any, deps = { leer, descargar, now: () => ne
       cobertura: 'qué práctica o zona necesita', baja_motivo: 'el motivo de la baja', deuda_opcion: 'si paga hoy o en plan de cuotas',
       deuda_comprobante: 'la foto del comprobante de transferencia', orden: 'la foto de la orden médica',
     } as Record<string, string>)[sesion.estado.flujo || ''] || '';
-    let lectura: Lectura;
+    let lectura: Lectura | undefined;
     try {
       lectura = await deps.leer(systemPrompt({ socio: s.nombre, plan: PLANES[s.plan].nombre, zona: s.zona, pendiente, hoy }), texto, media);
     } catch (e) {
       console.log('AMF IA', String(e));
-      lectura = { intencion: 'otra', respuesta_libre: 'Disculpá, tuve un problema para procesar tu mensaje. ¿Me lo repetís?' };
+      lectura = undefined;
     }
-    r = turno(sesion.estado, lectura, hoy, padron);
+    r = lectura ? turno(sesion.estado, lectura, hoy, padron)
+      : { salida: 'RESPONDER', respuesta: 'Disculpá, tuve un problema para procesar tu mensaje. ¿Me lo repetís?', estado: sesion.estado };
   }
   if (r.caso) {
     await db('amf_casos', { method: 'POST', headers: { Prefer: 'return=minimal' },
