@@ -43,8 +43,13 @@ async function guardar(s: Sesion) {
 
 export async function atender(body: any, deps = { leer, descargar, now: () => new Date() }): Promise<Salida & { ignorar?: boolean }> {
   const contacto = String(body.contact_id || '').replace(/\D/g, '');
-  const testers = (Deno.env.get('AMF_TESTERS') || '').split(',').map((x) => x.replace(/\D/g, '')).filter(Boolean);
-  if (testers.length && !testers.includes(contacto)) return { salida: 'RESPONDER', respuesta: '', estado: estadoInicial(), ignorar: true };
+  // Compara los últimos 10 dígitos: tolera 54 / 549 / 15 delante del número.
+  const clave = (n: string) => n.replace(/\D/g, '').slice(-10);
+  const testers = (Deno.env.get('AMF_TESTERS') || '').split(',').map(clave).filter(Boolean);
+  if (testers.length && !testers.includes(clave(contacto))) {
+    console.log('AMF: contacto no habilitado, termina en ' + contacto.slice(-4) + ' (' + contacto.length + ' dígitos)');
+    return { salida: 'RESPONDER', respuesta: '', estado: estadoInicial(), ignorar: true };
+  }
   const ref = await sha('amf-contact-v1:' + contacto);
   const sesion = await cargar(ref);
   if (body.message_id && sesion.ultimo_id === body.message_id && sesion.ultima_respuesta) return sesion.ultima_respuesta;
