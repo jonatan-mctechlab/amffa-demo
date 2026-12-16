@@ -26,9 +26,15 @@ export const ayuda = (padron: Socio[]) => `🧪 *Comandos de demo*
 *Padrón de socios (DNI para ingresar)*
 ${padron.map((s) => `• ${s.nombre} · DNI ${s.dni} · ${PLANES[s.plan].nombre} · ${s.zona}${s.cuotas_adeudadas ? ` · ${s.cuotas_adeudadas} cuotas adeudadas` : ''}`).join('\n')}`;
 
+// Socios con deuda: una mención breve al inicio, con la opción de mandar el comprobante si ya pagó.
+function avisoDeuda(s: Socio) {
+  const d = deuda(s);
+  if (!d.cuotas) return '';
+  return `💳 Te figuran *${d.cuotas} ${d.cuotas === 1 ? 'cuota pendiente' : 'cuotas pendientes'}* (${pesos(d.capital)}). Si ya pagaste, mandame la *foto del comprobante* y lo registro; si no, escribime *"quiero pagar"* y te paso las opciones.\n\n`;
+}
 export function bienvenida(s: Socio) {
   return `¡Hola ${nombre(s)}! 👋 Soy el asistente virtual de *Atención al Socio*.
-Te puedo ayudar con:
+${avisoDeuda(s) ? '\n' + avisoDeuda(s) : ''}Te puedo ayudar con:
 • Coberturas y prestadores de tu plan
 • Autorizaciones (mandame la foto de la orden 📸)
 • Tu cuenta corriente y pagos

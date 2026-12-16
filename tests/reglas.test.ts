@@ -182,3 +182,10 @@ Deno.test('comprobante: contrasta contra la deuda del padrón', () => {
   assertMatch(cc.respuesta, /Querés regularizarlo/);
   assertEquals(cc.estado.flujo, 'deuda_opcion');
 });
+
+Deno.test('bienvenida de un deudor menciona la deuda y el comprobante', () => {
+  const r = identidad('27333444', { socio_id: '', flujo: null, bienvenida: false }, SOCIOS);
+  assertMatch(r.salida!.respuesta, /Te figuran \*2 cuotas pendientes\*/);
+  assertMatch(r.salida!.respuesta, /foto del comprobante/);
+  assert(!identidad('30111222', { socio_id: '', flujo: null, bienvenida: false }, SOCIOS).salida!.respuesta.includes('Te figuran'));
+});

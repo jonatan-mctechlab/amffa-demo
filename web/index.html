@@ -22,7 +22,10 @@ button,input,select,textarea{font:inherit;color:inherit}
 <body>
 
 <style>
-header{padding:36px 0 0}
+header{padding:22px 0 0}
+.marcas{display:flex;align-items:center;gap:14px;justify-content:flex-end;margin-bottom:10px}
+.marcas .by{font-size:12px;color:var(--mut)}
+.marcas .mc{height:40px;width:auto}
 .top{display:flex;flex-wrap:wrap;gap:16px;align-items:flex-end;justify-content:space-between}
 .kick{display:inline-flex;gap:8px;align-items:center;font-size:13px;color:var(--acc);font-weight:600}
 .kick i{width:8px;height:8px;border-radius:50%;background:var(--acc);box-shadow:0 0 12px var(--acc)}
@@ -37,6 +40,16 @@ nav button[aria-selected=true]{background:linear-gradient(135deg,var(--acc),var(
 nav button[aria-selected=true] span{background:rgba(4,19,13,.2);color:#04130d}
 </style>
 <header><div class="wrap">
+  <div class="marcas" aria-label="Desarrollado por">
+    <span class="by">Desarrollado por</span>
+    <svg class="mc" viewBox="0 0 120 64" role="img" aria-label="MC Tech Lab"><title>MC Tech Lab</title>
+      <path d="M22 6H12v38h10" fill="none" stroke="#1D9E75" stroke-width="5" stroke-linecap="square"/>
+      <path d="M98 6h10v38H98" fill="none" stroke="#7F77DD" stroke-width="5" stroke-linecap="square"/>
+      <text x="60" y="36" text-anchor="middle" font-family="Space Grotesk,Inter,sans-serif" font-weight="700" font-size="28" fill="#e8edf3" letter-spacing="1">MC</text>
+      <text x="60" y="61" text-anchor="middle" font-family="Inter,sans-serif" font-weight="600" font-size="10.5" fill="#8b97a7" letter-spacing="2.4">TECH LAB</text>
+    </svg>
+    <span id="ats-slot"></span>
+  </div>
   <div class="top">
     <div>
       <div class="kick"><i></i>Conectado al asistente en vivo</div>
@@ -132,6 +145,16 @@ input[type=date]{color-scheme:dark}
 .sw input:checked{background:var(--acc)}
 .sw input:checked::after{left:21px}
 .nota{color:var(--mut);font-size:13px;margin-top:18px}
+.cob{margin-top:14px;border-top:1px solid var(--line);padding-top:12px}
+.cob summary{cursor:pointer;font-weight:600;color:var(--acc);list-style:none}
+.cob summary::before{content:'▸ ';color:var(--mut)}
+.cob[open] summary::before{content:'▾ '}
+.cob summary small{color:var(--mut);font-weight:500}
+.tw{overflow-x:auto;margin-top:10px}
+.cob table{width:100%;border-collapse:collapse;font-size:14px}
+.cob th{text-align:left;color:var(--mut);font-size:12px;font-weight:600;padding:6px 10px;border-bottom:1px solid var(--line)}
+.cob td{padding:8px 10px;border-bottom:1px solid var(--line)}
+.cob .no{color:var(--err)}
 .vacio{color:var(--mut);text-align:center;padding:40px;border:1px dashed var(--line2);border-radius:16px}
 @media(max-width:600px){.acts{width:100%}.acts .btn{flex:1}}
 </style>
@@ -174,7 +197,7 @@ const T = {
     campos: [['tema', 'Tema', 't'], ['id', 'Id interno', 't'], ['palabras_clave', 'Palabras clave (ayudan a reconocer la pregunta)', 'a'], ['respuesta', 'Respuesta aprobada (se envía tal cual)', 'a']],
   },
 };
-let tab = 'socios', clave = '', filas = [], filtro = '';
+let tab = 'socios', clave = '', filas = [], filtro = '', practicas = [];
 try { clave = sessionStorage.getItem('amf_clave') || ''; } catch {}
 const $ = (id) => document.getElementById(id);
 const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -202,6 +225,18 @@ function campo(c, v, uid) {
   else el = `<input id="${id}" data-k="${k}" value="${esc(v)}">`;
   return `<div class="f ${tipo === 'a' ? 'w' : ''}"><span><label for="${id}">${esc(label)}</label></span>${el}</div>`;
 }
+const pesos = (n) => '$' + Math.round(n).toLocaleString('es-AR');
+function cobertura(f) {
+  if (!practicas.length || !f.plan) return '';
+  const plan = (PLANES.find(([k]) => k === f.plan) || [, f.plan])[1];
+  const filasC = practicas.filter((p) => p.activa !== false).map((p) => {
+    const cubre = String(p.planes || '').split(',').map((x) => x.trim()).includes(f.plan);
+    const cargo = cubre ? Math.round((+p.valor_referencia || 0) * (100 - (+p.cobertura_pct || 0)) / 100) + (+p.copago || 0) : null;
+    return `<tr><td>${esc(p.nombre)}</td><td>${cubre ? esc(p.cobertura_pct) + '%' : '<span class="no">No cubre</span>'}</td><td>${cubre ? esc(pesos(cargo)) : '—'}</td><td>${cubre ? (p.autorizacion === 'auditoria' ? 'Auditoría' : 'Automática') : '—'}</td></tr>`;
+  }).join('');
+  return `<details class="cob"><summary>Cobertura del plan ${esc(plan)} <small>· se calcula desde Autorizaciones</small></summary>
+    <div class="tw"><table><thead><tr><th>Práctica</th><th>Cobertura</th><th>A cargo del socio</th><th>Autorización</th></tr></thead><tbody>${filasC}</tbody></table></div></details>`;
+}
 function tarjeta(f, i) {
   const t = T[tab], [pt, pc] = t.pill(f), on = f[t.act] !== false;
   return `<article class="card ${on ? '' : 'off'}" data-i="${i}">
@@ -209,7 +244,7 @@ function tarjeta(f, i) {
       ${t.pill2 ? `<span class="pill ${t.pill2(f)[1]}">${esc(t.pill2(f)[0])}</span>` : ''}<span class="pill ${pc}">${esc(pt)}</span>
       <label class="sw"><input type="checkbox" data-k="${t.act}" ${on ? 'checked' : ''}><span>${on ? 'Activo' : 'Inactivo'}</span></label>
       <div class="acts"><button class="btn pri" data-a="g" type="button">Guardar</button><button class="btn del" data-a="x" type="button">Borrar</button></div></div>
-    <div class="grid">${t.campos.map((c) => campo(c, f[c[0]], tab + i)).join('')}</div></article>`;
+    <div class="grid">${t.campos.map((c) => campo(c, f[c[0]], tab + i)).join('')}</div>${tab === 'socios' ? cobertura(f) : ''}</article>`;
 }
 function gestion(f) {
   const [l, c] = TIPOS[f.tipo] || [f.tipo, ''];
@@ -242,7 +277,9 @@ function contar() {
 }
 async function cargar() {
   msg('Cargando…');
-  try { filas = (await api({ accion: 'leer' })).filas || []; $('n-' + tab).textContent = filas.length; pintar(); msg(''); } catch (e) { msg(e.message, 'e'); }
+  try {
+    if (tab === 'socios') practicas = (await api({ accion: 'leer' }, 'practicas')).filas || [];
+    filas = (await api({ accion: 'leer' })).filas || []; $('n-' + tab).textContent = filas.length; pintar(); msg(''); } catch (e) { msg(e.message, 'e'); }
 }
 function salir(m = '') {
   clave = ''; try { sessionStorage.removeItem('amf_clave'); } catch {}
