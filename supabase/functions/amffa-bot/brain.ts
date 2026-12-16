@@ -130,7 +130,11 @@ export function turno(e0: Estado, l: Lectura, hoy: string, padron: Socio[] = SOC
       return out(textoAvisoDeuda(s, d), { ...e, flujo: 'deuda_opcion' });
     }
     case 'comprobante': return out('Mandame la *foto del comprobante* 🧾 y lo registro para Tesorería.', { ...e, flujo: 'deuda_comprobante' });
-    case 'cuenta_corriente': return out(textoCuentaCorriente(s));
+    case 'cuenta_corriente': {
+      const d = deuda(s);
+      if (!d.cuotas || d.excepcion) return out(textoCuentaCorriente(s));
+      return out(`${textoCuentaCorriente(s)}\n\n¿Querés regularizarlo? Podés *pagar hoy ${pesos(d.pago_hoy)}* (te bonificamos el recargo) o en *${d.plan_cuotas} cuotas de ${pesos(d.valor_cuota_plan)}* sin interés.`, { ...e, flujo: 'deuda_opcion' });
+    }
     case 'humano':
       return der('Te paso con una persona del equipo 🙌 En breve te responden por acá.',
         `DERIVACIÓN · ${s.nombre} · Socio ${s.nro_socio} · ${PLANES[s.plan].nombre}\nPidió hablar con una persona.`,
@@ -214,12 +218,15 @@ function opcionPago(s: Socio, e: Estado, opcion: 'pago_hoy' | 'plan_pago', out: 
 
 function comprobante(s: Socio, e: Estado, l: Lectura, hoy: string, out: Out, der: Der): Salida {
   const c = l.comprobante || {};
-  const esperado = e.deuda_monto;
+  // Si no venía de un acuerdo en la conversación, se contrasta contra la deuda del padrón.
+  const d = deuda(s);
+  const candidatos = e.deuda_monto ? [e.deuda_monto] : d.cuotas ? [d.pago_hoy, d.valor_cuota_plan, d.total_con_recargo] : [];
   const leido = `🧾 _Leí tu comprobante:_ ${c.monto ? pesos(c.monto) : 'monto sin leer'}${c.fecha ? ' · ' + fechaAR(c.fecha) : ''}${c.destino ? ' · destino ' + c.destino : ''}`;
-  if (!esperado) {
-    return out(`${leido}\n\nLo registré para que Tesorería lo controle ✅ Te avisamos cuando se acredite.`, { ...e, flujo: null },
-      { tipo: 'pago', resumen: `Comprobante sin deuda asociada · ${s.nombre}`, datos: { socio: s.nro_socio, ...c } });
+  if (!candidatos.length) {
+    return out(`${leido}\n\nNo te figura deuda pendiente en tu cuenta, ${nombre(s)}. Lo dejo registrado para que Tesorería lo revise y te contacte si hace falta 🙌`, { ...e, flujo: null },
+      { tipo: 'pago', resumen: `COMPROBANTE SIN DEUDA EN PADRÓN · ${s.nombre} · Socio ${s.nro_socio} · Leído ${c.monto ? pesos(c.monto) : '-'} · a revisar por Tesorería`, datos: { socio: s.nro_socio, ...c } });
   }
+  const esperado = candidatos.find((x) => c.monto && Math.round(c.monto) === Math.round(x)) ?? candidatos[0];
   const v = validarComprobante(c, esperado, hoy);
   if (v.ok) {
     return out(`${leido}\n\n¡Gracias, ${nombre(s)}! ✅ Coincide con lo acordado. Quedó registrado y Tesorería lo confirma en el día.`, { ...e, flujo: null, deuda_monto: undefined },

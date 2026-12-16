@@ -171,3 +171,14 @@ Deno.test('base de conocimiento: responde el texto de la tabla y rechaza lo ajen
     assertMatch(turno(conBienvenida(), { intencion: 'otra' }, HOY).respuesta, /no lo puedo resolver/);
   } finally { setConocimiento(CONOCIMIENTO_BASE); }
 });
+
+Deno.test('comprobante: contrasta contra la deuda del padrón', () => {
+  const sinDeuda = turno(conBienvenida('s1'), { intencion: 'comprobante', imagen_tipo: 'comprobante', comprobante: { monto: 196000, fecha: HOY, destino: 'amffa.cobranzas.demo' } }, HOY);
+  assertMatch(sinDeuda.respuesta, /No te figura deuda pendiente/);
+  const jorgeDeuda = deuda(jorge).pago_hoy;
+  const ok = turno(conBienvenida('s2'), { intencion: 'comprobante', imagen_tipo: 'comprobante', comprobante: { monto: jorgeDeuda, fecha: HOY, destino: 'amffa.cobranzas.demo' } }, HOY);
+  assertMatch(ok.respuesta, /Coincide con lo acordado/);
+  const cc = turno(conBienvenida('s2'), { intencion: 'cuenta_corriente' }, HOY);
+  assertMatch(cc.respuesta, /Querés regularizarlo/);
+  assertEquals(cc.estado.flujo, 'deuda_opcion');
+});
