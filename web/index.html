@@ -6,143 +6,258 @@
 <title>Panel del asistente · Atención al Socio</title>
 <meta name="robots" content="noindex">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
-:root{color-scheme:light;--bg:#fff;--ink:#0b0b10;--mut:#5b6170;--line:#e3e6ea;--acc:#00a862;--mist:#eafaf2;--err:#c62828}
+:root{color-scheme:dark;--bg:#0a0d12;--panel:#11161d;--card:#151b24;--line:#232c38;--line2:#2e3a49;--ink:#e8edf3;--mut:#8b97a7;--acc:#34d399;--acc2:#0ea5a4;--warn:#fbbf24;--err:#f87171}
 *{box-sizing:border-box;min-width:0}
-body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 Inter,system-ui,sans-serif}
-header{background:var(--acc);color:#fff;padding:28px 20px 0}
-.wrap{max-width:1240px;margin:0 auto}
-h1{font:600 clamp(26px,4vw,40px)/1.05 'Space Grotesk',sans-serif;margin:0 0 8px}
-header p{margin:0 0 20px;max-width:70ch;opacity:.92}
-nav{display:flex;gap:4px;flex-wrap:wrap}
-nav button{font:600 15px Inter,sans-serif;border:0;background:transparent;color:#fff;padding:12px 18px;border-radius:10px 10px 0 0;cursor:pointer;min-height:44px}
-nav button[aria-selected=true]{background:var(--bg);color:var(--ink)}
-main{padding:20px}
-.bar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:14px}
-.bar .info{color:var(--mut);flex:1 1 300px}
-button.b{font:600 14px Inter,sans-serif;border:1px solid var(--ink);background:var(--ink);color:#fff;border-radius:8px;padding:9px 14px;cursor:pointer;min-height:40px}
-button.s{background:#fff;color:var(--ink)}
-button.d{background:#fff;color:var(--err);border-color:#f0c4c4}
-button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid #7fd8ae;outline-offset:1px}
-.scroll{overflow-x:auto;border:1px solid var(--line);border-radius:12px}
-table{border-collapse:collapse;width:100%;min-width:900px}
-th{font:600 12px Inter,sans-serif;color:var(--mut);text-align:left;padding:10px 8px;background:#f7f8f9;border-bottom:1px solid var(--line);white-space:nowrap}
-td{padding:6px 8px;border-bottom:1px solid var(--line);vertical-align:top}
-tr.sucio td{background:#fffbe6}
-tr.ok td{background:var(--mist);transition:background .6s}
-input,select,textarea{font:16px Inter,sans-serif;width:100%;border:1px solid var(--line);border-radius:6px;padding:7px 8px;background:#fff;color:var(--ink)}
-input[type=checkbox]{width:22px;height:22px}
-textarea{min-height:64px;resize:vertical}
-.acc{display:flex;gap:6px}
-#msg{min-height:22px;font-weight:500}
-#msg.e{color:var(--err)}#msg.o{color:var(--acc)}
-.login{max-width:420px;margin:40px auto;display:grid;gap:10px}
-.nota{font-size:13px;color:var(--mut);margin-top:12px}
+[hidden]{display:none!important}
+html{background:var(--bg)}
+body{margin:0;color:var(--ink);font:15px/1.5 Inter,system-ui,sans-serif;background:radial-gradient(1200px 500px at 80% -10%,rgba(52,211,153,.10),transparent 60%),radial-gradient(900px 400px at -10% 0%,rgba(14,165,164,.10),transparent 60%),var(--bg);min-height:100vh}
+.wrap{max-width:1240px;margin:0 auto;padding:0 20px}
+button,input,select,textarea{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
 </head>
 <body>
+
+<style>
+header{padding:36px 0 0}
+.top{display:flex;flex-wrap:wrap;gap:16px;align-items:flex-end;justify-content:space-between}
+.kick{display:inline-flex;gap:8px;align-items:center;font-size:13px;color:var(--acc);font-weight:600}
+.kick i{width:8px;height:8px;border-radius:50%;background:var(--acc);box-shadow:0 0 12px var(--acc)}
+h1{font:700 clamp(28px,4.4vw,46px)/1.05 'Space Grotesk',sans-serif;margin:8px 0 10px;letter-spacing:-.01em}
+header p{margin:0;color:var(--mut);max-width:62ch}
+#salir{background:transparent;border:1px solid var(--line2);color:var(--mut);border-radius:10px;padding:9px 14px;cursor:pointer;min-height:40px}
+#salir:hover{color:var(--ink);border-color:var(--mut)}
+nav{display:flex;gap:6px;flex-wrap:wrap;margin-top:28px;padding:6px;background:var(--panel);border:1px solid var(--line);border-radius:14px;width:fit-content;max-width:100%}
+nav button{border:0;background:transparent;color:var(--mut);padding:10px 16px;border-radius:10px;cursor:pointer;font-weight:600;min-height:44px;display:flex;gap:8px;align-items:center}
+nav button span{font-size:12px;background:var(--line);color:var(--mut);border-radius:20px;padding:1px 8px}
+nav button[aria-selected=true]{background:linear-gradient(135deg,var(--acc),var(--acc2));color:#04130d}
+nav button[aria-selected=true] span{background:rgba(4,19,13,.2);color:#04130d}
+</style>
 <header><div class="wrap">
-  <h1>Reglas y datos del asistente</h1>
-  <p>Lo que se edita acá es lo único que el asistente usa para responder. Cada cambio impacta en el próximo mensaje del socio, sin publicar nada.</p>
-  <nav role="tablist">
-    <button role="tab" data-t="socios" aria-selected="true">Padrón de socios</button>
-    <button role="tab" data-t="practicas" aria-selected="false">Autorizaciones</button>
-    <button role="tab" data-t="conocimiento" aria-selected="false">Base de conocimiento</button>
+  <div class="top">
+    <div>
+      <div class="kick"><i></i>Conectado al asistente en vivo</div>
+      <h1>Reglas y datos del asistente</h1>
+      <p>Lo que se edita acá es lo único que el asistente usa para responder. Cada cambio impacta en el próximo mensaje del socio, sin publicar nada.</p>
+    </div>
+    <button id="salir" type="button" hidden>Cerrar sesión</button>
+  </div>
+  <nav role="tablist" id="tabs" hidden>
+    <button role="tab" data-t="socios" aria-selected="true">Padrón de socios <span id="n-socios">·</span></button>
+    <button role="tab" data-t="practicas" aria-selected="false">Autorizaciones <span id="n-practicas">·</span></button>
+    <button role="tab" data-t="conocimiento" aria-selected="false">Base de conocimiento <span id="n-conocimiento">·</span></button>
   </nav>
 </div></header>
 
+<style>
+main{padding:30px 0 60px}
+.login{max-width:420px;margin:40px auto;display:grid;gap:12px;background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:26px}
+.login h2{font:600 22px 'Space Grotesk',sans-serif;margin:0}
+.login p{margin:0;color:var(--mut);font-size:14px}
+.bar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:16px}
+.bar .info{color:var(--mut);flex:1 1 360px;font-size:14px}
+.search{flex:0 1 260px;position:relative}
+.search input{padding-left:34px}
+.search svg{position:absolute;left:11px;top:50%;transform:translateY(-50%);opacity:.6}
+.btn{border:1px solid var(--line2);background:var(--card);color:var(--ink);border-radius:10px;padding:9px 14px;cursor:pointer;font-weight:600;min-height:42px;transition:border-color .15s}
+.btn:hover{border-color:var(--mut)}
+.btn.pri{background:linear-gradient(135deg,var(--acc),var(--acc2));color:#04130d;border:0}
+.btn.del{color:var(--err);background:transparent;border-color:rgba(248,113,113,.3)}
+.btn:disabled{opacity:.5;cursor:wait}
+#msg{min-height:24px;font-weight:500;font-size:14px;margin-bottom:8px}
+#msg.e{color:var(--err)}#msg.o{color:var(--acc)}
+input,select,textarea{width:100%;background:var(--bg);border:1px solid var(--line2);border-radius:10px;padding:10px 12px;font-size:16px;transition:border-color .15s}
+input:hover,select:hover,textarea:hover{border-color:#3d4b5e}
+textarea{min-height:84px;resize:vertical;line-height:1.45}
+select{appearance:none;background-image:linear-gradient(45deg,transparent 50%,var(--mut) 50%),linear-gradient(135deg,var(--mut) 50%,transparent 50%);background-position:calc(100% - 18px) 55%,calc(100% - 13px) 55%;background-size:5px 5px;background-repeat:no-repeat;padding-right:34px}
+input[type=date]{color-scheme:dark}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+</style>
 <main class="wrap">
   <form class="login" id="login" hidden>
-    <label for="clave"><b>Clave del panel</b></label>
-    <input id="clave" type="password" autocomplete="current-password" required>
-    <button class="b" type="submit">Entrar</button>
+    <h2>Ingresar al panel</h2>
+    <p>Acceso restringido al equipo de la demo.</p>
+    <label for="clave" class="sr">Clave del panel</label>
+    <input id="clave" type="password" autocomplete="current-password" placeholder="Clave del panel" required>
+    <button class="btn pri" type="submit">Entrar</button>
+    <div id="lmsg" role="status" style="color:var(--err);font-size:14px"></div>
   </form>
+
   <section id="panel" hidden>
     <div class="bar">
       <div class="info" id="info"></div>
-      <button class="b s" id="recargar" type="button">Recargar</button>
-      <button class="b" id="agregar" type="button">Agregar fila</button>
+      <div class="search"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input id="buscar" type="search" placeholder="Buscar" aria-label="Buscar"></div>
+      <button class="btn" id="recargar" type="button">Recargar</button>
+      <button class="btn pri" id="agregar" type="button">+ Agregar</button>
     </div>
     <div id="msg" role="status"></div>
-    <div class="scroll"><table><thead id="th"></thead><tbody id="tb"></tbody></table></div>
+    <div id="lista" class="lista"></div>
     <p class="nota">Socios, cuotas, porcentajes y reglas son datos de demo. Planes y prestadores toman nombres reales.</p>
   </section>
 </main>
 
+<style>
+.lista{display:grid;gap:14px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:18px 18px 16px;transition:border-color .2s,box-shadow .2s}
+.card.sucio{border-color:rgba(251,191,36,.6);box-shadow:0 0 0 1px rgba(251,191,36,.25)}
+.card.ok{border-color:var(--acc);box-shadow:0 0 0 1px var(--acc),0 0 30px rgba(52,211,153,.15)}
+.card.off{opacity:.62}
+.ch{display:flex;flex-wrap:wrap;gap:12px;align-items:center;margin-bottom:14px}
+.ch h3{font:600 19px/1.2 'Space Grotesk',sans-serif;margin:0;flex:1 1 220px}
+.ch h3 small{display:block;font:500 12px Inter,sans-serif;color:var(--mut);margin-top:3px}
+.pill{font-size:12px;font-weight:600;border-radius:20px;padding:3px 10px;border:1px solid var(--line2);color:var(--mut)}
+.pill.g{color:var(--acc);border-color:rgba(52,211,153,.4);background:rgba(52,211,153,.08)}
+.pill.y{color:var(--warn);border-color:rgba(251,191,36,.4);background:rgba(251,191,36,.08)}
+.acts{display:flex;gap:8px;align-items:center}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:12px 14px}
+.f{display:grid;gap:6px;align-content:start}
+.f.w{grid-column:1/-1}
+.f>span{font-size:12px;font-weight:600;color:var(--mut)}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chips label{display:flex;align-items:center;gap:6px;border:1px solid var(--line2);border-radius:20px;padding:7px 12px;cursor:pointer;font-size:14px;user-select:none}
+.chips input{position:absolute;opacity:0;pointer-events:none}
+.chips label:has(input:checked){border-color:var(--acc);color:var(--acc);background:rgba(52,211,153,.08)}
+.chips label:has(input:focus-visible){outline:2px solid var(--acc)}
+.sw{display:flex;align-items:center;gap:8px;cursor:pointer;font-size:14px;color:var(--mut)}
+.sw input{appearance:none;width:42px;height:24px;border-radius:20px;background:var(--line2);position:relative;cursor:pointer;padding:0;border:0;transition:background .2s}
+.sw input::after{content:'';position:absolute;top:3px;left:3px;width:18px;height:18px;border-radius:50%;background:#fff;transition:left .2s}
+.sw input:checked{background:var(--acc)}
+.sw input:checked::after{left:21px}
+.nota{color:var(--mut);font-size:13px;margin-top:18px}
+.vacio{color:var(--mut);text-align:center;padding:40px;border:1px dashed var(--line2);border-radius:16px}
+@media(max-width:600px){.acts{width:100%}.acts .btn{flex:1}}
+</style>
+
 <script>
 {
 const API = 'https://bfflzbhrtaqenofharyt.supabase.co/functions/v1/amffa-admin';
+const PLANES = [['balance', 'Balance'], ['premium_plata', 'Premium Plata'], ['premium_oro', 'Premium Oro']];
 const T = {
-  socios: { info: 'Simula el export del sistema de gestión. El socio ingresa con su DNI; si el DNI cambia acá, su sesión se cierra en el próximo mensaje.',
-    cols: [['id','Id','t'],['nombre','Nombre','t'],['dni','DNI','t'],['nro_socio','Nº socio','t'],['plan','Plan','s:balance,premium_plata,premium_oro'],['zona','Zona','t'],['alta','Alta','d'],['cuotas_adeudadas','Cuotas adeudadas','n'],['activo','Activo','b']] },
-  practicas: { info: 'Automática: el asistente autoriza si la orden cumple. Auditoría: deriva al equipo con el caso armado. Vigencia: días desde la fecha de la orden.',
-    cols: [['id','Id','t'],['nombre','Práctica','t'],['sinonimos','Sinónimos','a'],['autorizacion','Autorización','s:automatica,auditoria'],['vigencia_orden_dias','Vigencia (días)','n'],['planes','Planes que cubren','t'],['cobertura_pct','Cobertura %','n'],['copago','Copago $','n'],['valor_referencia','Valor ref. $','n'],['activa','Activa','b']] },
-  conocimiento: { info: 'Las únicas respuestas informativas que puede dar el asistente. Lo que no esté acá lo responde como fuera de alcance.',
-    cols: [['id','Id','t'],['tema','Tema','t'],['palabras_clave','Palabras clave','a'],['respuesta','Respuesta aprobada','a'],['activo','Activo','b']] },
+  socios: {
+    info: 'Simula el export del sistema de gestión. El socio ingresa con su DNI; si el DNI cambia acá, su sesión se cierra en el próximo mensaje.',
+    titulo: (f) => f.nombre || 'Nuevo socio', sub: (f) => [f.dni && 'DNI ' + f.dni, f.nro_socio && 'Socio ' + f.nro_socio].filter(Boolean).join(' · '),
+    pill: (f) => (+f.cuotas_adeudadas ? [`${f.cuotas_adeudadas} cuotas adeudadas`, 'y'] : ['Al día', 'g']), act: 'activo',
+    campos: [['nombre', 'Nombre', 't'], ['dni', 'DNI', 't'], ['nro_socio', 'Nº de socio', 't'], ['plan', 'Plan', 's', PLANES], ['zona', 'Zona', 't'],
+      ['alta', 'Fecha de alta', 'd'], ['cuotas_adeudadas', 'Cuotas adeudadas', 'n'], ['id', 'Id interno', 't']],
+  },
+  practicas: {
+    info: 'Automática: el asistente autoriza si la orden cumple. Auditoría: deriva al equipo con el caso armado. Vigencia: días desde la fecha de la orden.',
+    titulo: (f) => f.nombre || 'Nueva práctica', sub: (f) => f.id ? 'Id ' + f.id : '',
+    pill: (f) => (f.autorizacion === 'auditoria' ? ['Auditoría médica', 'y'] : ['Autorización automática', 'g']), act: 'activa',
+    campos: [['nombre', 'Práctica', 't'], ['autorizacion', 'Autorización', 's', [['automatica', 'Automática'], ['auditoria', 'Auditoría médica']]],
+      ['vigencia_orden_dias', 'Vigencia de la orden (días)', 'n'], ['cobertura_pct', 'Cobertura %', 'n'], ['copago', 'Copago $', 'n'],
+      ['valor_referencia', 'Valor de referencia $', 'n'], ['planes', 'Planes que la cubren', 'm', PLANES], ['sinonimos', 'Sinónimos (separados por coma)', 'a'], ['id', 'Id interno', 't']],
+  },
+  conocimiento: {
+    info: 'Las únicas respuestas informativas que puede dar el asistente. Lo que no esté acá lo responde como fuera de alcance.',
+    titulo: (f) => f.tema || 'Nuevo tema', sub: (f) => f.id ? 'Id ' + f.id : '',
+    pill: () => ['Respuesta aprobada', 'g'], act: 'activo',
+    campos: [['tema', 'Tema', 't'], ['id', 'Id interno', 't'], ['palabras_clave', 'Palabras clave (ayudan a reconocer la pregunta)', 'a'], ['respuesta', 'Respuesta aprobada (se envía tal cual)', 'a']],
+  },
 };
-let tab = 'socios', clave = '', filas = [];
+let tab = 'socios', clave = '', filas = [], filtro = '';
 try { clave = sessionStorage.getItem('amf_clave') || ''; } catch {}
 const $ = (id) => document.getElementById(id);
 const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const msg = (t, k = '') => { $('msg').textContent = t; $('msg').className = k; };
 
-async function api(body) {
-  const r = await fetch(API, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-AMF-Admin': clave }, body: JSON.stringify({ tabla: tab, ...body }) });
+async function api(body, t = tab) {
+  const r = await fetch(API, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-AMF-Admin': clave }, body: JSON.stringify({ tabla: t, ...body }) });
   const j = await r.json().catch(() => ({}));
-  if (r.status === 401) { salir(); throw new Error('Clave incorrecta'); }
+  if (r.status === 401) { salir('Clave incorrecta'); throw new Error('Clave incorrecta'); }
   if (!r.ok) throw new Error(j.error || 'Error ' + r.status);
   return j;
 }
-function campo(c, v) {
-  const [k, , tipo] = c;
-  if (tipo === 'b') return `<input type="checkbox" data-k="${k}" ${v !== false ? 'checked' : ''} aria-label="${esc(c[1])}">`;
-  if (tipo === 'n') return `<input type="number" min="0" step="1" data-k="${k}" value="${esc(v)}" aria-label="${esc(c[1])}">`;
-  if (tipo === 'd') return `<input type="date" data-k="${k}" value="${esc(v)}" aria-label="${esc(c[1])}">`;
-  if (tipo === 'a') return `<textarea data-k="${k}" aria-label="${esc(c[1])}">${esc(v)}</textarea>`;
-  if (tipo.startsWith('s:')) return `<select data-k="${k}" aria-label="${esc(c[1])}">${tipo.slice(2).split(',').map((o) => `<option ${o === v ? 'selected' : ''}>${o}</option>`).join('')}</select>`;
-  return `<input data-k="${k}" value="${esc(v)}" aria-label="${esc(c[1])}">`;
+function campo(c, v, uid) {
+  const [k, label, tipo, op] = c;
+  const id = `${uid}-${k}`;
+  let el;
+  if (tipo === 'm') {
+    const sel = String(v ?? '').split(',').map((x) => x.trim());
+    return `<div class="f w"><span>${esc(label)}</span><div class="chips" data-k="${k}" data-m="1">${op.map(([o, l]) => `<label><input type="checkbox" value="${o}" ${sel.includes(o) ? 'checked' : ''}>${esc(l)}</label>`).join('')}</div></div>`;
+  }
+  if (tipo === 'n') el = `<input id="${id}" type="number" min="0" step="1" data-k="${k}" value="${esc(v)}">`;
+  else if (tipo === 'd') el = `<input id="${id}" type="date" data-k="${k}" value="${esc(v)}">`;
+  else if (tipo === 'a') el = `<textarea id="${id}" data-k="${k}">${esc(v)}</textarea>`;
+  else if (tipo === 's') el = `<select id="${id}" data-k="${k}">${op.map(([o, l]) => `<option value="${o}" ${o === v ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select>`;
+  else el = `<input id="${id}" data-k="${k}" value="${esc(v)}">`;
+  return `<div class="f ${tipo === 'a' ? 'w' : ''}"><span><label for="${id}">${esc(label)}</label></span>${el}</div>`;
+}
+function tarjeta(f, i) {
+  const t = T[tab], [pt, pc] = t.pill(f), on = f[t.act] !== false;
+  return `<article class="card ${on ? '' : 'off'}" data-i="${i}">
+    <div class="ch"><h3>${esc(t.titulo(f))}<small>${esc(t.sub(f))}</small></h3>
+      <span class="pill ${pc}">${esc(pt)}</span>
+      <label class="sw"><input type="checkbox" data-k="${t.act}" ${on ? 'checked' : ''}><span>${on ? 'Activo' : 'Inactivo'}</span></label>
+      <div class="acts"><button class="btn pri" data-a="g" type="button">Guardar</button><button class="btn del" data-a="x" type="button">Borrar</button></div></div>
+    <div class="grid">${t.campos.map((c) => campo(c, f[c[0]], tab + i)).join('')}</div></article>`;
 }
 function pintar() {
-  const t = T[tab];
-  $('info').textContent = t.info;
-  $('th').innerHTML = '<tr>' + t.cols.map((c) => `<th>${esc(c[1])}</th>`).join('') + '<th></th></tr>';
-  $('tb').innerHTML = filas.map((f, i) => `<tr data-i="${i}">${t.cols.map((c) => `<td>${campo(c, f[c[0]])}</td>`).join('')}<td><div class="acc"><button class="b" data-a="g" type="button">Guardar</button><button class="b d" data-a="x" type="button">Borrar</button></div></td></tr>`).join('');
+  $('info').textContent = T[tab].info;
+  const q = filtro.toLowerCase();
+  const vis = filas.map((f, i) => [f, i]).filter(([f]) => !q || JSON.stringify(f).toLowerCase().includes(q));
+  $('lista').innerHTML = vis.length ? vis.map(([f, i]) => tarjeta(f, i)).join('') : '<div class="vacio">No hay registros para mostrar.</div>';
 }
-function leerFila(tr) {
+function leer(card) {
   const o = {};
-  tr.querySelectorAll('[data-k]').forEach((el) => { o[el.dataset.k] = el.type === 'checkbox' ? el.checked : el.value; });
+  card.querySelectorAll('[data-k]').forEach((el) => {
+    if (el.dataset.m) o[el.dataset.k] = [...el.querySelectorAll('input:checked')].map((x) => x.value).join(',');
+    else o[el.dataset.k] = el.type === 'checkbox' ? el.checked : el.value;
+  });
   return o;
+}
+function contar() {
+  for (const t of Object.keys(T)) api({ accion: 'leer' }, t).then((j) => { $('n-' + t).textContent = (j.filas || []).length; }).catch(() => {});
 }
 async function cargar() {
   msg('Cargando…');
-  try { filas = (await api({ accion: 'leer' })).filas || []; pintar(); msg(''); } catch (e) { msg(e.message, 'e'); }
+  try { filas = (await api({ accion: 'leer' })).filas || []; $('n-' + tab).textContent = filas.length; pintar(); msg(''); } catch (e) { msg(e.message, 'e'); }
 }
-function salir() { clave = ''; try { sessionStorage.removeItem('amf_clave'); } catch {} $('panel').hidden = true; $('login').hidden = false; }
-function entrar() { $('login').hidden = true; $('panel').hidden = false; cargar(); }
+function salir(m = '') {
+  clave = ''; try { sessionStorage.removeItem('amf_clave'); } catch {}
+  $('panel').hidden = true; $('tabs').hidden = true; $('salir').hidden = true; $('login').hidden = false; $('lmsg').textContent = m;
+}
+function entrar() { $('login').hidden = true; $('panel').hidden = false; $('tabs').hidden = false; $('salir').hidden = false; cargar(); contar(); }
 
 $('login').addEventListener('submit', (ev) => { ev.preventDefault(); clave = $('clave').value; try { sessionStorage.setItem('amf_clave', clave); } catch {} entrar(); });
+$('salir').addEventListener('click', () => salir());
 document.querySelectorAll('nav button').forEach((b) => b.addEventListener('click', () => {
-  tab = b.dataset.t;
+  tab = b.dataset.t; filtro = ''; $('buscar').value = '';
   document.querySelectorAll('nav button').forEach((x) => x.setAttribute('aria-selected', String(x === b)));
   if (clave) cargar();
 }));
+$('buscar').addEventListener('input', (ev) => { filtro = ev.target.value; pintar(); });
 $('recargar').addEventListener('click', cargar);
-$('agregar').addEventListener('click', () => { filas.push({}); pintar(); const tr = $('tb').lastElementChild; tr.classList.add('sucio'); tr.querySelector('input,textarea')?.focus(); });
-$('tb').addEventListener('input', (ev) => ev.target.closest('tr')?.classList.add('sucio'));
-$('tb').addEventListener('click', async (ev) => {
+$('agregar').addEventListener('click', () => {
+  filas.unshift(tab === 'practicas' ? { autorizacion: 'automatica', vigencia_orden_dias: 30, planes: 'balance,premium_plata,premium_oro', cobertura_pct: 100, copago: 0, valor_referencia: 0 }
+    : tab === 'socios' ? { plan: 'balance', cuotas_adeudadas: 0 } : {});
+  filtro = ''; $('buscar').value = ''; pintar();
+  const c = $('lista').firstElementChild; c.classList.add('sucio'); c.querySelector('.grid input,.grid textarea')?.focus();
+});
+$('lista').addEventListener('input', (ev) => ev.target.closest('.card')?.classList.add('sucio'));
+$('lista').addEventListener('change', (ev) => {
+  const sw = ev.target.closest('.sw');
+  if (sw) { sw.querySelector('span').textContent = ev.target.checked ? 'Activo' : 'Inactivo'; ev.target.closest('.card').classList.toggle('off', !ev.target.checked); }
+  ev.target.closest('.card')?.classList.add('sucio');
+});
+$('lista').addEventListener('click', async (ev) => {
   const b = ev.target.closest('button'); if (!b) return;
-  const tr = b.closest('tr'); const f = leerFila(tr);
+  const card = b.closest('.card'); const f = leer(card); const i = +card.dataset.i;
   if (b.dataset.a === 'g') {
     b.disabled = true; msg('Guardando…');
-    try { await api({ accion: 'guardar', fila: f }); tr.classList.remove('sucio'); tr.classList.add('ok'); setTimeout(() => tr.classList.remove('ok'), 1200); msg('Guardado. El asistente ya usa este dato.', 'o'); }
-    catch (e) { msg(e.message, 'e'); }
-    b.disabled = false;
+    try {
+      const r = await api({ accion: 'guardar', fila: f });
+      filas[i] = r.fila || f; card.outerHTML = tarjeta(filas[i], i);
+      const nueva = $('lista').querySelector(`[data-i="${i}"]`); nueva.classList.add('ok'); setTimeout(() => nueva.classList.remove('ok'), 1400);
+      msg('Guardado. El asistente ya usa este dato en el próximo mensaje.', 'o'); contar();
+    } catch (e) { msg(e.message, 'e'); b.disabled = false; }
   } else if (b.dataset.a === 'x') {
-    if (!f.id) { tr.remove(); return; }
-    if (b.dataset.c !== '1') { b.dataset.c = '1'; b.textContent = '¿Seguro?'; setTimeout(() => { b.dataset.c = ''; b.textContent = 'Borrar'; }, 3000); return; }
-    try { await api({ accion: 'borrar', id: f.id }); msg('Borrado.', 'o'); cargar(); } catch (e) { msg(e.message, 'e'); }
+    if (!f.id) { filas.splice(i, 1); pintar(); return; }
+    if (b.dataset.c !== '1') { b.dataset.c = '1'; b.textContent = '¿Confirmás?'; setTimeout(() => { b.dataset.c = ''; b.textContent = 'Borrar'; }, 3000); return; }
+    try { await api({ accion: 'borrar', id: f.id }); msg('Borrado.', 'o'); cargar(); contar(); } catch (e) { msg(e.message, 'e'); }
   }
 });
 if (clave) entrar(); else $('login').hidden = false;
