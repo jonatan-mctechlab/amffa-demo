@@ -1,9 +1,9 @@
 const assert = (v: unknown, m = 'assert') => { if (!v) throw new Error(m); };
 const assertEquals = (a: unknown, b: unknown) => { if (JSON.stringify(a) !== JSON.stringify(b)) throw new Error(`esperado ${JSON.stringify(b)}, obtenido ${JSON.stringify(a)}`); };
 const assertMatch = (s: string, r: RegExp) => { if (!r.test(s)) throw new Error(`no coincide ${r}: ${s}`); };
-import { comando, estadoInicial, turno, type Estado } from '../supabase/functions/amffa-bot/brain.ts';
+import { comando, estadoInicial, identidad, turno, type Estado } from '../supabase/functions/amffa-bot/brain.ts';
 import { cobertura, decidirOrden, deuda, findPractica, prestadores, validarComprobante } from '../supabase/functions/amffa-bot/rules.ts';
-import { SOCIOS } from '../supabase/functions/amffa-bot/data.ts';
+import { SOCIOS, socioDesdeFila } from '../supabase/functions/amffa-bot/data.ts';
 
 const HOY = '2026-12-16';
 const [maria, jorge, laura] = SOCIOS;
@@ -84,10 +84,28 @@ Deno.test('comprobante valida monto y destino', () => {
   assert(!validarComprobante({ monto: 900, fecha: HOY }, 1000, HOY).ok);
 });
 
-Deno.test('comandos de demo cambian de socio', () => {
-  const r = comando('#socio 3', estadoInicial())!;
-  assertEquals(r.estado.socio_id, 's3');
-  assertMatch(r.respuesta, /Laura/);
+Deno.test('identidad: pide DNI, valida contra el padrón y cierra si el padrón cambia', () => {
+  const padron = SOCIOS;
+  const a = identidad('Hola', { socio_id: '', flujo: null, bienvenida: false }, padron);
+  assertMatch(a.salida!.respuesta, /DNI/);
+  const b = identidad('mi dni es 30.111.222', a.estado, padron);
+  assertMatch(b.salida!.respuesta, /Validé tus datos.*María Gómez/s);
+  assertEquals(b.estado.socio_id, 's1');
+  const c = identidad('quiero una resonancia', b.estado, padron);
+  assertEquals(c.salida, undefined);
+  const cambiado = padron.map((s) => (s.id === 's1' ? { ...s, dni: '30111999' } : s));
+  const d = identidad('hola', b.estado, cambiado);
+  assertMatch(d.salida!.respuesta, /ya no coinciden/);
+  const e = identidad('30111222', d.estado, cambiado);
+  assertMatch(e.salida!.respuesta, /No encuentro el DNI \*30\.111\.222\*/);
+  assertMatch(identidad('#reiniciar', b.estado, padron).salida!.respuesta, /Sesión cerrada/);
+});
+
+Deno.test('padrón: la deuda editada en la tabla impacta en cuenta corriente', () => {
+  const s = socioDesdeFila({ id: 's1', nombre: 'María Gómez', dni: '30.111.222', nro_socio: '100245', plan: 'integral', zona: 'Caballito', alta: '2021-03-01', cuotas_adeudadas: 3 })!;
+  assertEquals(s.dni, '30111222');
+  assertEquals(deuda(s).cuotas, 3);
+  assertEquals(socioDesdeFila({ id: 'x', nombre: 'X', dni: '1', nro_socio: '1', plan: 'oro', zona: 'Z', alta: '2020-01-01', cuotas_adeudadas: 0 }), null);
 });
 
 Deno.test('audio: muestra la transcripción antes de responder', () => {

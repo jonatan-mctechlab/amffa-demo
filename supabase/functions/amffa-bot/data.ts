@@ -93,13 +93,13 @@ export type Socio = {
   movimientos: Movimiento[]; consumos: Consumo[];
 };
 
-const cuotas = (plan: PlanId, meses: string[], pagadas: number): Movimiento[] =>
+export const cuotas = (plan: PlanId, meses: string[], pagadas: number): Movimiento[] =>
   meses.flatMap((m, i) => {
     const out: Movimiento[] = [{ fecha: `${m}-01`, concepto: `Cuota ${m.slice(5)}/${m.slice(0, 4)}`, debe: PLANES[plan].cuota, haber: 0 }];
     if (i < pagadas) out.push({ fecha: `${m}-08`, concepto: 'Pago recibido', debe: 0, haber: PLANES[plan].cuota });
     return out;
   });
-const MESES = ['2026-07', '2026-08', '2026-09', '2026-10', '2026-11', '2026-12'];
+export const MESES = ['2026-07', '2026-08', '2026-09', '2026-10', '2026-11', '2026-12'];
 
 export const SOCIOS: Socio[] = [
   { id: 's1', nombre: 'María Gómez', nro_socio: '100245', dni: '30111222', plan: 'integral', zona: 'Caballito', alta: '2021-03-01',
@@ -120,6 +120,21 @@ export const SOCIOS: Socio[] = [
       { fecha: '2026-09-09', practica: 'Consulta con especialista', prestador: 'Centro Médico Propio Belgrano', costo: 24000 },
     ] },
 ];
+
+// Padrón: fila editable de la base → socio completo. Deuda y cuenta corriente salen de cuotas_adeudadas;
+// los consumos de ejemplo se toman del socio de muestra con el mismo id.
+export type FilaPadron = { id: string; nombre: string; dni: string; nro_socio: string; plan: string; zona: string; alta: string; cuotas_adeudadas: number };
+export function socioDesdeFila(f: FilaPadron): Socio | null {
+  if (!['base', 'integral', 'superior'].includes(f.plan)) return null;
+  const plan = f.plan as PlanId;
+  const adeudadas = Math.max(0, Math.min(MESES.length, Number(f.cuotas_adeudadas) || 0));
+  const muestra = SOCIOS.find((s) => s.id === f.id);
+  return {
+    id: f.id, nombre: String(f.nombre).trim(), dni: String(f.dni).replace(/\D/g, ''), nro_socio: String(f.nro_socio).trim(), plan,
+    zona: String(f.zona).trim(), alta: String(f.alta).slice(0, 10), cuotas_adeudadas: adeudadas, plan_pago_incumplido: false,
+    movimientos: cuotas(plan, MESES, MESES.length - adeudadas), consumos: muestra?.consumos || [],
+  };
+}
 
 // Cobranza: datos ficticios de cuenta destino.
 export const COBRANZA = { alias: 'amffa.cobranzas.demo', titular: 'Entidad de Salud (demo)', banco: 'Banco Demo' };

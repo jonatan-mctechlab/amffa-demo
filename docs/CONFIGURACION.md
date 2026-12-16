@@ -32,14 +32,16 @@ Crear a mano estas variables: `amf_respuesta`, `amf_salida`, `amf_nota`, `amf_pr
 
 | Paso | Qué escribir | Qué muestra |
 | --- | --- | --- |
-| 1 | `#socio 1` | María, Plan Integral, Caballito |
+| 1 | "Hola" y después el DNI `30111222` | Validación contra el padrón: María, Plan Integral, Caballito |
 | 2 | Audio: "¿Mi plan cubre una resonancia de rodilla?" | Transcripción, cobertura del plan, necesidad de autorización y prestador preferido de la zona |
 | 3 | Foto de una orden de ecografía con sus datos | Lectura de la orden y autorización con número |
 | 4 | Foto de una orden de cirugía | Derivación a Autorizaciones con el caso armado (nota para el agente) |
-| 5 | `#socio 2` y después `#aviso` | Aviso de deuda con las dos opciones |
+| 5 | `#reiniciar`, DNI `27333444` y después `#aviso` | Aviso de deuda con las dos opciones |
 | 6 | "Pago hoy" y foto del comprobante | Alias, lectura del comprobante y registro para Tesorería |
 | 7 | "Pasame mi cuenta corriente" | Movimientos y saldo |
-| 8 | `#socio 3` y "Me quiero dar de baja" → motivo | Registro del motivo y derivación con resumen de retención |
+| 8 | `#reiniciar`, DNI `25555666` y "Me quiero dar de baja" → motivo | Registro del motivo y derivación con resumen de retención |
 
-`#ayuda` lista los comandos; `#reiniciar` empieza de cero.
+`#ayuda` lista los comandos y el padrón; `#reiniciar` cierra la sesión y vuelve a pedir el DNI.
+
+**Padrón en vivo (tabla `amf_socios`):** el bot la lee en cada mensaje. Si se cambia el DNI de un socio con la sesión abierta, el siguiente mensaje cierra la sesión y el DNI viejo ya no entra. Cambiar `cuotas_adeudadas` modifica la deuda y la cuenta corriente al instante.
 Los casos quedan registrados en la tabla `amf_casos`, para mostrarlos en Supabase.

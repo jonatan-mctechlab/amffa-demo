@@ -8,24 +8,24 @@ import {
 
 export type Flujo = null | 'cobertura' | 'baja_motivo' | 'deuda_opcion' | 'deuda_comprobante' | 'orden';
 export type Estado = {
-  socio_id: string; flujo: Flujo; bienvenida: boolean;
+  socio_id: string; flujo: Flujo; bienvenida: boolean; dni?: string;
   practica?: string; zona?: string; deuda_monto?: number; intentos_comprobante?: number;
 };
 export type Caso = { tipo: 'baja' | 'autorizacion' | 'pago' | 'deuda_excepcion' | 'derivacion'; resumen: string; datos: Record<string, unknown> };
 export type Salida = { salida: 'RESPONDER' | 'DERIVAR'; respuesta: string; nota?: string; prioridad?: 'normal' | 'alta'; estado: Estado; caso?: Caso };
 
-export const socioDe = (e: Estado): Socio => SOCIOS.find((s) => s.id === e.socio_id) || SOCIOS[0];
+export const socioDe = (e: Estado, padron: Socio[] = SOCIOS): Socio => padron.find((s) => s.id === e.socio_id) || padron[0] || SOCIOS[0];
 export const estadoInicial = (): Estado => ({ socio_id: SOCIOS[0].id, flujo: null, bienvenida: false });
 const nombre = (s: Socio) => s.nombre.split(' ')[0];
 
-export const AYUDA = `🧪 *Comandos de demo*
-#socio 1 · María (Plan Integral, Caballito, al día)
-#socio 2 · Jorge (Plan Base, Quilmes, 2 cuotas atrasadas)
-#socio 3 · Laura (Plan Superior, Belgrano, 7 años de antigüedad)
+export const ayuda = (padron: Socio[]) => `🧪 *Comandos de demo*
 #aviso · simula el aviso de deuda que envía la entidad
-#reiniciar · empieza de cero`;
+#reiniciar · cierra la sesión y vuelve a pedir el DNI
 
-function bienvenida(s: Socio) {
+*Padrón de socios (DNI para ingresar)*
+${padron.map((s) => `• ${s.nombre} · DNI ${s.dni} · ${PLANES[s.plan].nombre} · ${s.zona}${s.cuotas_adeudadas ? ` · ${s.cuotas_adeudadas} cuotas adeudadas` : ''}`).join('\n')}`;
+
+export function bienvenida(s: Socio) {
   return `¡Hola ${nombre(s)}! 👋 Soy el asistente virtual de *Atención al Socio*.
 Te puedo ayudar con:
 • Coberturas y prestadores de tu plan
@@ -34,32 +34,51 @@ Te puedo ayudar con:
 También podés mandarme un *audio* 🎙️. ¿En qué te ayudo?`;
 }
 
-// Comandos de demo: se resuelven sin IA.
-export function comando(texto: string, e: Estado): Salida | undefined {
+// Identidad: nadie pasa sin un DNI que esté en el padrón. Se vuelve a chequear en cada mensaje,
+// así que si el padrón cambia en vivo la sesión se cierra.
+const PEDIR_DNI = `¡Hola! 👋 Soy el asistente virtual de *Atención al Socio*.
+Para ayudarte, primero necesito validar tu identidad: ¿me pasás tu *DNI*? (solo números)`;
+const fmtDni = (d: string) => d.replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+
+export function identidad(texto: string, e: Estado, padron: Socio[]): { salida?: Salida; estado: Estado } {
+  const t = texto.trim().toLowerCase();
+  const fuera: Estado = { socio_id: '', flujo: null, bienvenida: false };
+  const responder = (respuesta: string, estado: Estado): { salida: Salida; estado: Estado } => ({ salida: { salida: 'RESPONDER', respuesta, estado }, estado });
+  if (t === '#reiniciar') return responder('🧪 Sesión cerrada.\n\n' + PEDIR_DNI, fuera);
+  const actual = e.dni ? padron.find((s) => s.dni === e.dni) : undefined;
+  if (actual) return { estado: { ...e, socio_id: actual.id } };
+  if (t === '#ayuda') return responder(ayuda(padron), e);
+  const dni = (texto.match(/(?<!\d)\d{1,2}[.\s]?\d{3}[.\s]?\d{3}(?!\d)/)?.[0] || '').replace(/\D/g, '');
+  if (dni.length >= 7) {
+    const s = padron.find((x) => x.dni === dni);
+    if (s) {
+      return responder(`✅ Validé tus datos en el padrón: *${s.nombre}* · Socio ${s.nro_socio} · ${PLANES[s.plan].nombre} · ${s.zona}.\n\n${bienvenida(s)}`,
+        { socio_id: s.id, flujo: null, bienvenida: true, dni });
+    }
+    return responder(`❌ No encuentro el DNI *${fmtDni(dni)}* en el padrón de socios, así que no puedo darte acceso a tu información. Revisá el número y escribilo de nuevo 🙏`, fuera);
+  }
+  if (e.dni) return responder('⚠️ Tus datos ya no coinciden con el padrón de socios, así que cerré tu sesión por seguridad. ¿Me pasás tu *DNI* de nuevo?', fuera);
+  return responder(PEDIR_DNI, fuera);
+}
+
+// Comandos de demo: se resuelven sin IA. #reiniciar lo resuelve index (identidad).
+export function comando(texto: string, e: Estado, padron: Socio[] = SOCIOS): Salida | undefined {
   const t = texto.trim().toLowerCase();
   if (!t.startsWith('#')) return undefined;
-  if (t === '#ayuda') return { salida: 'RESPONDER', respuesta: AYUDA, estado: e };
-  if (t === '#reiniciar') { const n = { ...estadoInicial(), socio_id: e.socio_id }; return { salida: 'RESPONDER', respuesta: bienvenida(socioDe(n)), estado: { ...n, bienvenida: true } }; }
-  const m = t.match(/^#socio\s*([123])$/);
-  if (m) {
-    const s = SOCIOS[Number(m[1]) - 1];
-    return { salida: 'RESPONDER', respuesta: `🧪 Ahora hablás como *${s.nombre}* · Socio ${s.nro_socio} · ${PLANES[s.plan].nombre} · ${s.zona}.\n\n${bienvenida(s)}`,
-      estado: { socio_id: s.id, flujo: null, bienvenida: true } };
-  }
   if (t === '#aviso') {
-    const s = socioDe(e);
+    const s = socioDe(e, padron);
     const d = deuda(s);
-    if (!d.cuotas) return { salida: 'RESPONDER', respuesta: `🧪 ${s.nombre} está al día. Probá con *#socio 2* y después *#aviso*.`, estado: e };
+    if (!d.cuotas) return { salida: 'RESPONDER', respuesta: `🧪 ${s.nombre} está al día. Para probar el aviso, ingresá con un socio que tenga cuotas adeudadas (o cargale deuda en el padrón).`, estado: e };
     return { salida: 'RESPONDER', respuesta: textoAvisoDeuda(s, d), estado: { ...e, flujo: 'deuda_opcion', bienvenida: true } };
   }
-  return { salida: 'RESPONDER', respuesta: AYUDA, estado: e };
+  return { salida: 'RESPONDER', respuesta: ayuda(padron), estado: e };
 }
 
 const derivar = (respuesta: string, nota: string, estado: Estado, caso: Caso, prioridad: 'normal' | 'alta' = 'normal'): Salida =>
   ({ salida: 'DERIVAR', respuesta, nota, prioridad, estado: { ...estado, flujo: null }, caso });
 
-export function turno(e0: Estado, l: Lectura, hoy: string): Salida {
-  const s = socioDe(e0);
+export function turno(e0: Estado, l: Lectura, hoy: string, padron: Socio[] = SOCIOS): Salida {
+  const s = socioDe(e0, padron);
   const e: Estado = { ...e0 };
   const pre: string[] = [];
   if (l.transcripcion?.trim()) pre.push(`🎙️ _Te escuché:_ «${l.transcripcion.trim().slice(0, 300)}»`);

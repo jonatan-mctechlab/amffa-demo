@@ -1,8 +1,8 @@
 // amffa-bot · servidor de la demo de Atención al Socio.
 // Botmaker es sólo el transporte: manda el mensaje y muestra la respuesta.
 import { descargar, leer, systemPrompt, type Lectura, type Media } from './ai.ts';
-import { comando, estadoInicial, socioDe, turno, type Estado, type Salida } from './brain.ts';
-import { PLANES } from './data.ts';
+import { comando, estadoInicial, identidad, socioDe, turno, type Estado, type Salida } from './brain.ts';
+import { PLANES, socioDesdeFila, type FilaPadron, type Socio } from './data.ts';
 import { hoyAR } from './rules.ts';
 
 const json = (status: number, body: unknown) =>
@@ -27,6 +27,11 @@ async function db(path: string, init: RequestInit = {}) {
   if (!r.ok) throw new Error(`DB_${r.status}: ${(await r.text()).slice(0, 200)}`);
   const texto = await r.text();
   return texto ? JSON.parse(texto) : null;
+}
+
+async function cargarPadron(): Promise<Socio[]> {
+  const filas: FilaPadron[] = await db('amf_socios?activo=eq.true&select=id,nombre,dni,nro_socio,plan,zona,alta,cuotas_adeudadas&order=id') || [];
+  return filas.map(socioDesdeFila).filter((s): s is Socio => !!s);
 }
 
 type Sesion = { contact_ref: string; estado: Estado; ultimo_id: string | null; ultima_respuesta: Salida | null };
@@ -57,14 +62,21 @@ export async function atender(body: any, deps = { leer, descargar, now: () => ne
 
   const texto = String(body.text || '').slice(0, 2000);
   const hoy = hoyAR(deps.now());
-  let r = comando(texto, sesion.estado);
+  const padron = await cargarPadron();
+  const id = identidad(texto, sesion.estado, padron);
+  if (id.salida) {
+    await guardar({ contact_ref: ref, estado: id.estado, ultimo_id: body.message_id || null, ultima_respuesta: id.salida });
+    return id.salida;
+  }
+  sesion.estado = id.estado;
+  let r = comando(texto, sesion.estado, padron);
   if (!r) {
     const media: Media[] = [];
     for (const att of (Array.isArray(body.attachments) ? body.attachments : []).slice(0, 2)) {
       const m = await deps.descargar(att);
       if (typeof m === 'string') console.log('AMF MEDIA', m); else media.push(m);
     }
-    const s = socioDe(sesion.estado);
+    const s = socioDe(sesion.estado, padron);
     const pendiente = ({
       cobertura: 'qué práctica o zona necesita', baja_motivo: 'el motivo de la baja', deuda_opcion: 'si paga hoy o en plan de cuotas',
       deuda_comprobante: 'la foto del comprobante de transferencia', orden: 'la foto de la orden médica',
@@ -76,11 +88,11 @@ export async function atender(body: any, deps = { leer, descargar, now: () => ne
       console.log('AMF IA', String(e));
       lectura = { intencion: 'otra', respuesta_libre: 'Disculpá, tuve un problema para procesar tu mensaje. ¿Me lo repetís?' };
     }
-    r = turno(sesion.estado, lectura, hoy);
+    r = turno(sesion.estado, lectura, hoy, padron);
   }
   if (r.caso) {
     await db('amf_casos', { method: 'POST', headers: { Prefer: 'return=minimal' },
-      body: JSON.stringify({ contact_ref: ref, socio: socioDe(r.estado).nro_socio, tipo: r.caso.tipo, resumen: r.caso.resumen, datos: r.caso.datos }) });
+      body: JSON.stringify({ contact_ref: ref, socio: socioDe(r.estado, padron).nro_socio, tipo: r.caso.tipo, resumen: r.caso.resumen, datos: r.caso.datos }) });
   }
   await guardar({ contact_ref: ref, estado: r.estado, ultimo_id: body.message_id || null, ultima_respuesta: { ...r, caso: undefined } });
   return r;
